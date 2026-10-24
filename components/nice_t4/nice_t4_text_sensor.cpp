@@ -1,3 +1,7 @@
+#include "esphome/core/defines.h"
+
+#ifdef USE_TEXT_SENSOR
+
 #include "nice_t4_text_sensor.h"
 
 #include "esphome/core/log.h"
@@ -32,3 +36,5 @@ void NiceT4TextSensor::on_event(const Frame &f) {
 
 }  // namespace nice_t4
 }  // namespace esphome
+
+#endif  // USE_TEXT_SENSOR

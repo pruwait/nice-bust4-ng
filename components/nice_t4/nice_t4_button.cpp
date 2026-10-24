@@ -1,3 +1,7 @@
+#include "esphome/core/defines.h"
+
+#ifdef USE_BUTTON
+
 #include "nice_t4_button.h"
 
 #include "esphome/core/log.h"
@@ -18,3 +22,5 @@ void NiceT4Button::press_action() {
 
 }  // namespace nice_t4
 }  // namespace esphome
+
+#endif  // USE_BUTTON

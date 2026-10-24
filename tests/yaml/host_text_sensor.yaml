@@ -1,0 +1,21 @@
+# Хаб и только платформа text_sensor
+esphome:
+  name: gate
+host:
+logger:
+external_components:
+  - source:
+      type: local
+      path: ../../components
+    components: [nice_t4]
+uart:
+  id: t4_uart
+  baud_rate: 19200
+  port: /dev/null
+nice_t4:
+  id: gate_hub
+  uart_id: t4_uart
+text_sensor:
+  - platform: nice_t4
+    type: status
+    name: Gate state

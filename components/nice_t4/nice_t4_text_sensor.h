@@ -1,4 +1,10 @@
 #pragma once
+#include "esphome/core/defines.h"
+
+// Платформа компилируется только если соответствующий компонент ESPHome подключён в yaml:
+// иначе его заголовков нет в сборке.
+#ifdef USE_TEXT_SENSOR
+
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/core/component.h"
 
@@ -25,3 +31,5 @@ class NiceT4TextSensor : public text_sensor::TextSensor, public Component, publi
 
 }  // namespace nice_t4
 }  // namespace esphome
+
+#endif  // USE_TEXT_SENSOR

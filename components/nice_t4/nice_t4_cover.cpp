@@ -1,3 +1,7 @@
+#include "esphome/core/defines.h"
+
+#ifdef USE_COVER
+
 #include "nice_t4_cover.h"
 
 #include "esphome/core/log.h"
@@ -78,3 +82,5 @@ void NiceT4Cover::on_gate_state(GateState s) {
 
 }  // namespace nice_t4
 }  // namespace esphome
+
+#endif  // USE_COVER

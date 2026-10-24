@@ -1,0 +1,17 @@
+# Только хаб, без платформ: компонент должен собираться, даже если cover, button и text_sensor не подключены
+esphome:
+  name: gate
+host:
+logger:
+external_components:
+  - source:
+      type: local
+      path: ../../components
+    components: [nice_t4]
+uart:
+  id: t4_uart
+  baud_rate: 19200
+  port: /dev/null
+nice_t4:
+  id: gate_hub
+  uart_id: t4_uart
