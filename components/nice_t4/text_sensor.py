@@ -9,15 +9,24 @@ DEPENDENCIES = ["nice_t4"]
 
 NiceT4TextSensor = nice_t4_ns.class_("NiceT4TextSensor", text_sensor.TextSensor, cg.Component)
 
-TEXT_SENSOR_TYPES = {"status": 0, "last_event": 1}
-# Типы из плана, которые появятся вместе с опросом привода при включении (этап P2)
-PLANNED_TYPES = ("menu_json", "model_name", "fw_version", "error", "capabilities")
+TEXT_SENSOR_TYPES = {
+    "status": 0,           # состояние ворот: open, closed, opening, closing, stopped, partial
+    "last_event": 1,       # последний принятый кадр события (hex), для отладки
+    "model_name": 2,       # продукт из опроса привода
+    "fw_version": 3,       # версия прошивки привода
+    "manufacturer": 4,
+    "automation_type": 5,  # sliding, sectional, swing, barrier, up_and_over
+    "menu_json": 6,        # компактный JSON: тип, продукт, прошивка, поддерживаемые команды, число регистров
+    "discovery": 7,        # состояние опроса при включении: searching, ready, failed
+}
+# Типы из плана, которых ещё нет
+PLANNED_TYPES = ("error", "capabilities")
 
 
 def validate_type(value):
     value = cv.string(value).lower()
     if value in PLANNED_TYPES:
-        raise cv.Invalid(f"Тип '{value}' ещё не реализован (этап P2). Доступны: {', '.join(TEXT_SENSOR_TYPES)}")
+        raise cv.Invalid(f"Тип '{value}' ещё не реализован. Доступны: {', '.join(TEXT_SENSOR_TYPES)}")
     return cv.enum(TEXT_SENSOR_TYPES, lower=True)(value)
 
 

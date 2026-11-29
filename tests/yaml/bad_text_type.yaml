@@ -1,4 +1,4 @@
-# Ожидается ошибка конфигурации: тип menu_json ещё не реализован
+# Ожидается ошибка конфигурации: тип capabilities ещё не реализован
 esphome:
   name: gate
 esp32:
@@ -14,5 +14,5 @@ uart:
 nice_t4:
 text_sensor:
   - platform: nice_t4
-    type: menu_json
+    type: capabilities
     name: Menu

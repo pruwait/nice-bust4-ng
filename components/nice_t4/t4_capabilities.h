@@ -1,20 +1,47 @@
 #pragma once
-
+// Возможности привода, полученные при включении. Пока список неизвестен (cmd_valid, reg_valid = false),
+// supports_cmd() разрешает всё: привод, не отдавший список, не должен терять команды.
 #include <stdint.h>
+#include <string.h>
 
 namespace esphome {
 namespace nice_t4 {
 
 struct Capabilities {
-  uint64_t supported_cmds = 0;      // Битовая маска поддерживаемых команд (до 64)
-  uint8_t supported_regs[32] = {0}; // Битовая маска поддерживаемых регистров (256 бит)
+  uint8_t cmd_bits[16];  // коды DEP 00..7F
+  uint8_t reg_bits[32];  // регистры 00..FF
+  uint8_t ro_bits[32];   // из них доступные только для чтения
+  bool cmd_valid;
+  bool reg_valid;
 
-  bool has_cmd(uint8_t cmd) const {
-    return cmd < 64 && ((supported_cmds >> cmd) & 1);
+  Capabilities() { clear(); }
+  void clear() {
+    memset(cmd_bits, 0, sizeof(cmd_bits));
+    memset(reg_bits, 0, sizeof(reg_bits));
+    memset(ro_bits, 0, sizeof(ro_bits));
+    cmd_valid = false;
+    reg_valid = false;
   }
-  
-  bool has_reg(uint8_t reg) const {
-    return (supported_regs[reg / 8] >> (reg % 8)) & 1;
+  void set_cmd(uint8_t c) {
+    if (c < 128) cmd_bits[c >> 3] = static_cast<uint8_t>(cmd_bits[c >> 3] | (1u << (c & 7)));
+  }
+  bool has_cmd(uint8_t c) const { return c < 128 && ((cmd_bits[c >> 3] >> (c & 7)) & 1); }
+  bool supports_cmd(uint8_t c) const { return !cmd_valid || has_cmd(c); }
+  void set_reg(uint8_t r, bool read_only) {
+    reg_bits[r >> 3] = static_cast<uint8_t>(reg_bits[r >> 3] | (1u << (r & 7)));
+    if (read_only) ro_bits[r >> 3] = static_cast<uint8_t>(ro_bits[r >> 3] | (1u << (r & 7)));
+  }
+  bool has_reg(uint8_t r) const { return (reg_bits[r >> 3] >> (r & 7)) & 1; }
+  bool is_readonly(uint8_t r) const { return (ro_bits[r >> 3] >> (r & 7)) & 1; }
+  unsigned cmd_count() const { return count(cmd_bits, sizeof(cmd_bits)); }
+  unsigned reg_count() const { return count(reg_bits, sizeof(reg_bits)); }
+
+ private:
+  static unsigned count(const uint8_t *b, size_t n) {
+    unsigned c = 0;
+    for (size_t i = 0; i < n; i++)
+      for (uint8_t v = b[i]; v; v = static_cast<uint8_t>(v >> 1)) c += v & 1u;
+    return c;
   }
 };
 

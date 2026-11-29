@@ -4,7 +4,9 @@
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
 
+#include "t4_discovery.h"
 #include "t4_engine.h"
+#include "t4_poll.h"
 #include "t4_state.h"
 #include "uart_transport.h"
 
@@ -17,13 +19,14 @@ class HubListener {
   virtual ~HubListener() {}
   virtual void on_gate_state(GateState) {}
   virtual void on_event(const Frame &) {}
+  virtual void on_discovery(bool /*ready*/, const DeviceInfo &) {}  // ready=false: попытка опроса не удалась
 };
 
-class NiceT4Hub : public Component, public uart::UARTDevice {
+class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryListener {
  public:
   static const uint8_t kMaxListeners = 6;
 
-  NiceT4Hub() : transport_(this), engine_(transport_, Address(0x00, 0x66)) {}
+  NiceT4Hub() : transport_(this), engine_(transport_, Address(0x00, 0x66)), discovery_(engine_) {}
 
   void setup() override;
   void loop() override;
@@ -37,6 +40,8 @@ class NiceT4Hub : public Component, public uart::UARTDevice {
   void set_model(const std::string &m) { model_ = m; }
   void set_allow_write(bool v) { allow_write_ = v; }        // запись параметров (SET)
   void set_allow_commands(bool v) { allow_commands_ = v; }  // команды управления (CMD)
+  void set_discover(bool v) { discover_ = v; }              // опрос привода при включении
+  void set_strict_commands(bool v) { strict_commands_ = v; }  // не слать команды, которых нет в списке привода
   void set_break_mode(uint8_t m) { break_mode_ = static_cast<BreakMode>(m); }
   void set_status_poll_interval(uint32_t ms) { status_poll_ms_ = ms; }
 
@@ -47,7 +52,13 @@ class NiceT4Hub : public Component, public uart::UARTDevice {
 
   bool add_listener(HubListener *l);
   GateState gate_state() const { return gate_state_; }
+  bool discovery_enabled() const { return discover_; }
+  bool discovery_ready() const { return discovery_.ready(); }
+  const DeviceInfo &device_info() const { return discovery_.info(); }
   T4Engine &engine() { return engine_; }
+
+  // DiscoveryListener
+  void on_discovery(bool ready, const DeviceInfo &info) override;
 
  protected:
   static void on_event_cb(void *ctx, const Frame &f);
@@ -55,19 +66,29 @@ class NiceT4Hub : public Component, public uart::UARTDevice {
   void handle_event(const Frame &f);
   void handle_status(Result r, const Frame *f);
   void set_state(GateState s);
-  void poll_status();
+  void poll_status(uint32_t now);
+  void log_capabilities(const DeviceInfo &info);
+  // Куда слать запросы: найденный при опросе привод, иначе адрес из yaml.
+  Address effective_target() const { return discovery_.info().has_controller ? discovery_.info().controller : target_; }
 
   UartTransport transport_;
   T4Engine engine_;
+  Discovery discovery_;
+  PollPolicy policy_;
   Address self_ = Address(0x00, 0x66);
   Address target_ = Address(0x00, 0xFF);
   uint8_t identity_ = static_cast<uint8_t>(Device::OVIEW);
   std::string model_ = "auto";
   bool allow_write_ = false;
   bool allow_commands_ = true;
+  bool discover_ = true;
+  bool strict_commands_ = true;
+  bool discovery_started_ = false;
   BreakMode break_mode_ = BreakMode::BYTE;
   uint32_t status_poll_ms_ = 15000;
-  uint32_t next_poll_ms_ = 0;
+  uint32_t start_discovery_at_ = 0;
+  uint32_t last_event_ms_ = 0;
+  uint32_t state_changed_ms_ = 0;
   bool poll_pending_ = false;
   GateState gate_state_ = GateState::UNKNOWN;
   HubListener *listeners_[kMaxListeners] = {nullptr};
