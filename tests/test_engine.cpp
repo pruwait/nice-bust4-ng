@@ -236,3 +236,20 @@ TEST(engine_set_self_changes_echo_filter) {
   CHECK_EQ(events, 0);
   CHECK_EQ(e.stats().echoes, 1u);
 }
+
+TEST(engine_tap_sees_sent_and_received_frames_but_not_echo) {
+  FakeTransport tr; T4Engine e(tr, kSelf);
+  struct Seen { bool tx; std::vector<uint8_t> bytes; };
+  std::vector<Seen> seen;
+  e.set_tap([](void *c, const Frame &f, bool tx) { static_cast<std::vector<Seen> *>(c)->push_back({tx, enc(f)}); }, &seen);
+  e.submit(F(V("GET автозакрывание (80)")), RequestOptions(), nullptr, nullptr);
+  e.loop();
+  tr.inject(V("GET автозакрывание (80)"));                  // эхо собственного кадра
+  tr.inject(V("Ответ: автозакрывание включено"));
+  e.loop();
+  CHECK_EQ(seen.size(), 2u);
+  if (seen.size() == 2) {
+    CHECK(seen[0].tx && seen[0].bytes == V("GET автозакрывание (80)"));
+    CHECK(!seen[1].tx && seen[1].bytes == V("Ответ: автозакрывание включено"));
+  }
+}

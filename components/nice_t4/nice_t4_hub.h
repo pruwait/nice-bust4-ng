@@ -44,6 +44,8 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   void set_strict_commands(bool v) { strict_commands_ = v; }  // не слать команды, которых нет в списке привода
   void set_break_mode(uint8_t m) { break_mode_ = static_cast<BreakMode>(m); }
   void set_status_poll_interval(uint32_t ms) { status_poll_ms_ = ms; }
+  void set_diagnostics_interval(uint32_t ms) { diag_ms_ = ms; }  // сводка в журнал; 0 отключает
+  void set_log_frames(bool v) { log_frames_ = v; }                // каждый кадр шины в журнал (INFO)
 
   // Команда DEP (код из DepCmd или cmd::). Отправляется один раз, подтверждение приходит событием.
   bool send_dep_cmd(uint8_t code);
@@ -63,11 +65,13 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
  protected:
   static void on_event_cb(void *ctx, const Frame &f);
   static void on_status_cb(void *ctx, Result r, const Frame *f);
+  static void on_tap_cb(void *ctx, const Frame &f, bool tx);
   void handle_event(const Frame &f);
   void handle_status(Result r, const Frame *f);
   void set_state(GateState s);
   void poll_status(uint32_t now);
   void log_capabilities(const DeviceInfo &info);
+  void log_diagnostics();
   // Куда слать запросы: найденный при опросе привод, иначе адрес из yaml.
   Address effective_target() const { return discovery_.info().has_controller ? discovery_.info().controller : target_; }
 
@@ -86,6 +90,10 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   bool discovery_started_ = false;
   BreakMode break_mode_ = BreakMode::BYTE;
   uint32_t status_poll_ms_ = 15000;
+  uint32_t diag_ms_ = 60000;
+  uint32_t next_diag_ms_ = 0;
+  uint8_t diag_ticks_ = 0;
+  bool log_frames_ = false;
   uint32_t start_discovery_at_ = 0;
   uint32_t last_event_ms_ = 0;
   uint32_t state_changed_ms_ = 0;

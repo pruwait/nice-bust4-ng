@@ -29,6 +29,8 @@ nice_t4:
   discover: true            # при включении узнать тип, прошивку и список команд привода
   strict_commands: true     # не слать команды, которых нет в списке привода
   status_poll_interval: 15s # опрос состояния; 0s отключает
+  diagnostics_interval: 60s # сводка в журнал; видна и при подключении к журналу по wifi позже
+  log_frames: false         # true: каждый кадр шины в журнал (для отладки)
 
 cover:
   - platform: nice_t4

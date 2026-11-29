@@ -44,6 +44,7 @@ class Discovery {
   void loop(uint32_t now_ms);  // повтор отправки и повторная попытка после неудачи
 
   Phase phase() const { return phase_; }
+  Phase failed_phase() const { return failed_phase_; }  // на каком этапе остановилась последняя неудачная попытка
   bool ready() const { return phase_ == Phase::READY; }
   bool in_progress() const { return phase_ != Phase::IDLE && phase_ != Phase::READY && phase_ != Phase::FAILED; }
   const DeviceInfo &info() const { return info_; }
@@ -66,12 +67,16 @@ class Discovery {
   DeviceInfo info_;
   DiscoveryListener *listener_ = nullptr;
   Phase phase_ = Phase::IDLE;
+  Phase failed_phase_ = Phase::IDLE;
   bool need_submit_ = false;
   bool chunk_started_ = false;
   uint8_t attempt_ = 0;
   uint32_t now_ms_ = 0;
   uint32_t failed_at_ms_ = 0;
 };
+
+// Имя этапа для журнала: WHO, TYPE, MAN, PRD, HWR, FRM, DSC, CMD_LIST, REG_LIST, STATUS, READY, FAILED, IDLE.
+const char *phase_name(Discovery::Phase p);
 
 // Разбор (чистые функции, проверяются тестами отдельно).
 // Список CMD: данные ответа на GET_SUPP регистра 08: 01 00 F2 61 N и N кодов.

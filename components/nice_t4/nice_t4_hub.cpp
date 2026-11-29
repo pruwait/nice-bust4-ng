@@ -14,6 +14,7 @@ void NiceT4Hub::setup() {
   transport_.set_break_mode(break_mode_);
   engine_.set_self(self_);
   engine_.set_event_callback(&NiceT4Hub::on_event_cb, this);
+  engine_.set_tap(&NiceT4Hub::on_tap_cb, this);
   discovery_.set_self(self_);
   discovery_.set_listener(this);
   policy_.configure(status_poll_ms_);
@@ -21,6 +22,7 @@ void NiceT4Hub::setup() {
   start_discovery_at_ = now + kDiscoveryDelayMs;
   last_event_ms_ = now - PollPolicy::kQuietMs;
   state_changed_ms_ = now;
+  next_diag_ms_ = now + diag_ms_;
 }
 
 void NiceT4Hub::loop() {
@@ -37,6 +39,10 @@ void NiceT4Hub::loop() {
                   static_cast<uint32_t>(now - last_event_ms_))) {
     poll_status(now);
   }
+  if (diag_ms_ > 0 && static_cast<int32_t>(now - next_diag_ms_) >= 0) {
+    next_diag_ms_ = now + diag_ms_;
+    log_diagnostics();
+  }
 }
 
 void NiceT4Hub::dump_config() {
@@ -50,6 +56,7 @@ void NiceT4Hub::dump_config() {
                 YESNO(allow_write_));
   ESP_LOGCONFIG(TAG, "  Опрос при включении: %s, только поддерживаемые команды: %s", YESNO(discover_), YESNO(strict_commands_));
   ESP_LOGCONFIG(TAG, "  Опрос состояния: %u мс", static_cast<unsigned>(status_poll_ms_));
+  ESP_LOGCONFIG(TAG, "  Сводка в журнал: каждые %u мс, кадры шины в журнал: %s", static_cast<unsigned>(diag_ms_), YESNO(log_frames_));
   const T4Rx::Stats &rx = engine_.rx_stats();
   ESP_LOGCONFIG(TAG, "  Принято кадров: %u, ошибок CRC: %u, потерь синхронизации: %u", static_cast<unsigned>(rx.frames),
                 static_cast<unsigned>(rx.bad_crc), static_cast<unsigned>(rx.resyncs));
@@ -111,6 +118,16 @@ void NiceT4Hub::poll_status(uint32_t now) {
 void NiceT4Hub::on_event_cb(void *ctx, const Frame &f) { static_cast<NiceT4Hub *>(ctx)->handle_event(f); }
 void NiceT4Hub::on_status_cb(void *ctx, Result r, const Frame *f) { static_cast<NiceT4Hub *>(ctx)->handle_status(r, f); }
 
+void NiceT4Hub::on_tap_cb(void *ctx, const Frame &f, bool tx) {
+  NiceT4Hub *h = static_cast<NiceT4Hub *>(ctx);
+  if (!h->log_frames_) return;
+  uint8_t buf[kMaxFrame];
+  const size_t n = encode(f, buf, sizeof(buf));
+  char hex[kMaxFrame * 3 + 1];
+  format_hex(buf, n, hex, sizeof(hex));
+  ESP_LOGI(TAG, "%s %s", tx ? "TX" : "RX", hex);
+}
+
 void NiceT4Hub::handle_event(const Frame &f) {
   last_event_ms_ = millis();
 #if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
@@ -161,6 +178,30 @@ void NiceT4Hub::on_discovery(bool ready, const DeviceInfo &info) {
     ESP_LOGW(TAG, "Привод не найден (попытка %u), повтор позже", static_cast<unsigned>(discovery_.attempts()));
   }
   for (uint8_t i = 0; i < listener_count_; i++) listeners_[i]->on_discovery(ready, info);
+}
+
+void NiceT4Hub::log_diagnostics() {
+  const T4Rx::Stats &rx = engine_.rx_stats();
+  const T4Engine::Stats &st = engine_.stats();
+  ESP_LOGI(TAG, "Диагностика: ворота %s; принято кадров %u (ошибок CRC %u, потерь синхронизации %u); отправлено %u, повторов %u, без ответа %u; событий %u; неудач опроса подряд %u",
+           gate_state_name(gate_state_), static_cast<unsigned>(rx.frames), static_cast<unsigned>(rx.bad_crc),
+           static_cast<unsigned>(rx.resyncs), static_cast<unsigned>(st.tx_frames), static_cast<unsigned>(st.tx_retries),
+           static_cast<unsigned>(st.tx_timeouts), static_cast<unsigned>(st.events), static_cast<unsigned>(policy_.failures()));
+  const DeviceInfo &i = discovery_.info();
+  if (!discover_) {
+    ESP_LOGI(TAG, "Опрос при включении отключён, адрес привода %02X %02X", target_.adr, target_.ept);
+  } else if (discovery_.ready()) {
+    ESP_LOGI(TAG, "Привод %02X %02X: тип %s, %s %s, прошивка %s, железо %s, описание %s", i.controller.adr, i.controller.ept,
+             automation_type_name(i.type), i.manufacturer, i.product, i.firmware, i.hardware, i.description);
+    if (i.has_receiver) ESP_LOGI(TAG, "Приёмник %02X %02X", i.receiver.adr, i.receiver.ept);
+  } else if (discovery_.in_progress()) {
+    ESP_LOGI(TAG, "Опрос привода идёт: этап %s, попытка %u", phase_name(discovery_.phase()), static_cast<unsigned>(discovery_.attempts()));
+  } else {
+    ESP_LOGI(TAG, "Привод не найден: остановились на этапе %s, попыток %u", phase_name(discovery_.failed_phase()),
+             static_cast<unsigned>(discovery_.attempts()));
+  }
+  if (discovery_.ready() && diag_ticks_ % 5 == 0) log_capabilities(i);  // полные списки: в первой сводке и затем раз в 5 минут
+  diag_ticks_++;
 }
 
 void NiceT4Hub::log_capabilities(const DeviceInfo &info) {

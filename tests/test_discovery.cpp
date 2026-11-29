@@ -24,7 +24,7 @@ static const Address kSelf(0, 0x66), kCtl(0, 0x03), kRadio(0, 0x0A), kAll(0, 0xF
 struct Drive {
   BusStub &tr;
   size_t seen = 0;
-  bool controller_up = true, radio_up = true, unsupported_optional = false;
+  bool controller_up = true, radio_up = true, unsupported_optional = false, no_type = false;
   int who_requests = 0;
   std::vector<Frame> requests;
   explicit Drive(BusStub &t) : tr(t) {}
@@ -53,6 +53,7 @@ struct Drive {
       return;
     }
     if (!controller_up || (req.to != kCtl && !req.to.broadcast())) return;
+    if (q.device == 0x04 && q.reg == 0x00 && no_type) return;       // привод откликнулся на WHO, но молчит дальше
     if (q.device == 0x04 && q.reg == 0x00) { reply(req, kCtl, 0x19, 1, 0, {0x01}); return; }   // откатные
     if (q.device == 0x00 && q.reg >= 0x08 && q.reg <= 0x0C) {
       if (unsupported_optional) { reply(req, kCtl, expect, 0, 0xFD, {}); return; }
@@ -128,6 +129,8 @@ TEST(discovery_retries_with_backoff_until_drive_appears) {
   r.d.start(kAll, r.tr.t);
   spin(r.d, r.e, r.tr, r.dr, 4000);
   CHECK(r.d.phase() == Discovery::Phase::FAILED);
+  CHECK(r.d.failed_phase() == Discovery::Phase::WHO);
+  CHECK(strcmp(phase_name(r.d.failed_phase()), "WHO") == 0);
   CHECK_EQ(r.l.failed, 1);
   int before = r.dr.who_requests;
   spin(r.d, r.e, r.tr, r.dr, 7000);                                   // повтор через 5 с
@@ -268,4 +271,16 @@ TEST(caps_line_with_tiny_buffer_terminates) {
   char b[3]; unsigned next = 0;
   CHECK_EQ(format_caps_line(c, false, next, b, sizeof(b)), 0u);       // запись не помещается: пустая строка, без записи за границу
   CHECK_EQ(format_caps_line(c, false, next, b, 0), 0u);
+}
+
+TEST(discovery_reports_the_phase_where_it_stopped) {
+  Rig r;
+  r.dr.no_type = true;                                                // WHO прошёл, тип привода не приходит
+  r.d.start(kAll, r.tr.t);
+  spin(r.d, r.e, r.tr, r.dr, 4000);
+  CHECK(r.d.phase() == Discovery::Phase::FAILED);
+  CHECK(r.d.failed_phase() == Discovery::Phase::TYPE);
+  CHECK(strcmp(phase_name(Discovery::Phase::TYPE), "TYPE") == 0);
+  CHECK(strcmp(phase_name(Discovery::Phase::STATUS), "STATUS") == 0);
+  CHECK(r.d.info().has_controller);                                   // адрес привода известен и для команд
 }
