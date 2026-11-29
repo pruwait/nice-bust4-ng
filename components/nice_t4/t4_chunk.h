@@ -13,8 +13,9 @@ class ChunkReader {
   ChunkReader(uint8_t *buf, size_t cap) : buf_(buf), cap_(cap) {}
 
   // req_data: данные запроса (например, номер меню для списка INF-команд), до 8 байт.
+  // run_op: op::GET (по умолчанию) или op::GET_SUPP (списки поддерживаемого, ответ с RUN 09 и 08).
   bool begin(Address to, Address from, uint8_t device, uint8_t reg, const uint8_t *req_data = nullptr,
-             uint8_t req_len = 0);
+             uint8_t req_len = 0, uint8_t run_op = op::GET);
   Frame next_request() const;
   State feed(const Frame &resp);
 
@@ -29,7 +30,7 @@ class ChunkReader {
   size_t cap_;
   size_t size_ = 0;
   Address to_, from_;
-  uint8_t device_ = 0, reg_ = 0, offset_ = 0, req_len_ = 0, device_status_ = 0;
+  uint8_t device_ = 0, reg_ = 0, run_op_ = op::GET, offset_ = 0, req_len_ = 0, device_status_ = 0;
   uint8_t req_data_[8];
   State state_ = State::IDLE;
   Error error_ = Error::NONE;

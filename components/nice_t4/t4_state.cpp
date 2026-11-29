@@ -18,6 +18,18 @@ const char *gate_state_name(GateState s) {
   return "unknown";
 }
 
+const char *automation_type_name(AutomationType t) {
+  switch (t) {
+    case AutomationType::SLIDING: return "sliding";
+    case AutomationType::SECTIONAL: return "sectional";
+    case AutomationType::SWING: return "swing";
+    case AutomationType::BARRIER: return "barrier";
+    case AutomationType::UP_AND_OVER: return "up_and_over";
+    case AutomationType::UNKNOWN: break;
+  }
+  return "unknown";
+}
+
 bool gate_state_from_code(uint8_t code, GateState &out) {
   switch (code) {
     case 0x00: out = GateState::UNKNOWN; return true;

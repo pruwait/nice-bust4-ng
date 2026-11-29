@@ -27,6 +27,8 @@ nice_t4:
   break_mode: byte          # byte: простой байт 00 на 19200 (проверено на RB500HS), baud: 00 на 9200
   allow_commands: true      # команды управления (открыть, закрыть, SBS и т. д.)
   allow_write: false        # запись параметров привода (SET), по умолчанию выключена
+  discover: true            # при включении узнать тип, прошивку и список команд привода
+  strict_commands: true     # не слать команды, которых нет в списке привода
   status_poll_interval: 15s # опрос состояния; 0s отключает
 
 cover:
@@ -45,3 +47,12 @@ text_sensor:
   - platform: nice_t4
     type: last_event          # последний принятый кадр события (hex), для отладки
     name: Последнее событие
+  - platform: nice_t4
+    type: model_name          # продукт из опроса привода
+    name: Модель привода
+  - platform: nice_t4
+    type: fw_version
+    name: Прошивка привода
+  - platform: nice_t4
+    type: menu_json           # тип, продукт, прошивка, поддерживаемые команды, число регистров
+    name: Меню привода

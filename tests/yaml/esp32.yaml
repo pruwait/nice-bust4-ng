@@ -23,6 +23,8 @@ nice_t4:
   identity: oview
   break_mode: byte
   allow_write: false
+  discover: true
+  strict_commands: true
   status_poll_interval: 15s
 cover:
   - platform: nice_t4
@@ -44,3 +46,21 @@ text_sensor:
   - platform: nice_t4
     type: last_event
     name: Last event
+  - platform: nice_t4
+    type: model_name
+    name: Model
+  - platform: nice_t4
+    type: fw_version
+    name: Firmware
+  - platform: nice_t4
+    type: manufacturer
+    name: Manufacturer
+  - platform: nice_t4
+    type: automation_type
+    name: Automation type
+  - platform: nice_t4
+    type: menu_json
+    name: Menu
+  - platform: nice_t4
+    type: discovery
+    name: Discovery

@@ -17,6 +17,8 @@ CONF_MODEL = "model"
 CONF_ALLOW_WRITE = "allow_write"
 CONF_ALLOW_COMMANDS = "allow_commands"
 CONF_BREAK_MODE = "break_mode"
+CONF_DISCOVER = "discover"
+CONF_STRICT_COMMANDS = "strict_commands"
 CONF_STATUS_POLL_INTERVAL = "status_poll_interval"
 
 # DEVICE в кадрах команд: идентичность отправителя (O-View или IT4WIFI, второй нужен для блокировок)
@@ -44,6 +46,8 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_MODEL, default="auto"): cv.string,
             cv.Optional(CONF_ALLOW_WRITE, default=False): cv.boolean,
             cv.Optional(CONF_ALLOW_COMMANDS, default=True): cv.boolean,
+            cv.Optional(CONF_DISCOVER, default=True): cv.boolean,
+            cv.Optional(CONF_STRICT_COMMANDS, default=True): cv.boolean,
             cv.Optional(CONF_BREAK_MODE, default="byte"): cv.enum(BREAK_MODES, lower=True),
             cv.Optional(CONF_STATUS_POLL_INTERVAL, default="15s"): cv.time_period,
         }
@@ -73,5 +77,7 @@ async def to_code(config):
     cg.add(var.set_model(config[CONF_MODEL]))
     cg.add(var.set_allow_write(config[CONF_ALLOW_WRITE]))
     cg.add(var.set_allow_commands(config[CONF_ALLOW_COMMANDS]))
+    cg.add(var.set_discover(config[CONF_DISCOVER]))
+    cg.add(var.set_strict_commands(config[CONF_STRICT_COMMANDS]))
     cg.add(var.set_break_mode(config[CONF_BREAK_MODE]))
     cg.add(var.set_status_poll_interval(config[CONF_STATUS_POLL_INTERVAL].total_milliseconds))

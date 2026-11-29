@@ -25,3 +25,21 @@ text_sensor:
   - platform: nice_t4
     type: status
     name: Gate state
+  - platform: nice_t4
+    type: model_name
+    name: Model
+  - platform: nice_t4
+    type: fw_version
+    name: Firmware
+  - platform: nice_t4
+    type: manufacturer
+    name: Manufacturer
+  - platform: nice_t4
+    type: automation_type
+    name: Automation type
+  - platform: nice_t4
+    type: menu_json
+    name: Menu
+  - platform: nice_t4
+    type: discovery
+    name: Discovery

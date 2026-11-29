@@ -13,7 +13,16 @@
 namespace esphome {
 namespace nice_t4 {
 
-enum class TextType : uint8_t { STATUS = 0, LAST_EVENT = 1 };
+enum class TextType : uint8_t {
+  STATUS = 0,
+  LAST_EVENT = 1,
+  MODEL_NAME = 2,
+  FW_VERSION = 3,
+  MANUFACTURER = 4,
+  AUTOMATION_TYPE = 5,
+  MENU_JSON = 6,
+  DISCOVERY = 7,
+};
 
 class NiceT4TextSensor : public text_sensor::TextSensor, public Component, public HubListener {
  public:
@@ -23,6 +32,7 @@ class NiceT4TextSensor : public text_sensor::TextSensor, public Component, publi
   float get_setup_priority() const override { return setup_priority::DATA; }
   void on_gate_state(GateState s) override;
   void on_event(const Frame &f) override;
+  void on_discovery(bool ready, const DeviceInfo &info) override;
 
  protected:
   NiceT4Hub *hub_;
