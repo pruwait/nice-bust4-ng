@@ -40,6 +40,12 @@ button:
   - platform: nice_t4
     command: 0x1B
     name: Raw code
+  - platform: nice_t4
+    action: rediscover
+    name: Rediscover
+  - platform: nice_t4
+    action: dump
+    name: Dump
 text_sensor:
   - platform: nice_t4
     type: status

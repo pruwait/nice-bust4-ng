@@ -9,6 +9,8 @@ namespace nice_t4 {
 DeviceInfo::DeviceInfo()
     : has_controller(false), has_receiver(false), type(AutomationType::UNKNOWN), state(GateState::UNKNOWN) {
   manufacturer[0] = product[0] = hardware[0] = firmware[0] = description[0] = '\0';
+  memset(step_result, 0, sizeof(step_result));
+  memset(step_status, 0, sizeof(step_status));
 }
 
 bool parse_cmd_list(const uint8_t *d, size_t n, Capabilities &caps) {
@@ -206,20 +208,28 @@ void Discovery::finish() {
 
 void Discovery::on_result(Result r, const Frame *f) {
   DmpResponse rs;
-  const bool ok = r == Result::RESPONSE && f != nullptr && parse_dmp_response(*f, rs) && rs.ok();
+  const bool parsed = r == Result::RESPONSE && f != nullptr && parse_dmp_response(*f, rs);
+  const bool ok = parsed && rs.ok();
+  const bool silent = r == Result::TIMEOUT || r == Result::DROPPED;
+  // итог шага при неудаче: нет ответа, статус привода (например FD) или пусто
+  const uint8_t fail_result = silent ? step::TIMEOUT : (parsed && !rs.ok() ? step::STATUS : step::EMPTY);
+  const uint8_t fail_status = parsed ? rs.status : 0;
   switch (phase_) {
     case Phase::WHO:
       if (r == Result::RESPONSE && ok && rs.data_len >= 1) {
         if (rs.data[0] == 0x04 && !info_.has_controller) { info_.has_controller = true; info_.controller = f->from; }
         else if (rs.data[0] == 0x0A && !info_.has_receiver) { info_.has_receiver = true; info_.receiver = f->from; }
       } else if (r == Result::WINDOW_END) {
+        mark(info_.has_controller ? step::OK : step::EMPTY);
         if (info_.has_controller) enter(Phase::TYPE); else fail();
-      } else if (r == Result::TIMEOUT || r == Result::DROPPED) {
+      } else if (silent) {
+        mark(step::TIMEOUT);
         fail();
       }
       break;
     case Phase::TYPE:
-      if (!ok || rs.data_len < 1) { fail(); break; }  // обязательный шаг
+      if (!ok || rs.data_len < 1) { mark(ok ? step::EMPTY : fail_result, fail_status); fail(); break; }  // обязательный шаг
+      mark(step::OK);
       info_.type = (rs.data[0] >= 1 && rs.data[0] <= 5) ? static_cast<AutomationType>(rs.data[0]) : AutomationType::UNKNOWN;
       enter(Phase::MAN);
       break;
@@ -229,7 +239,12 @@ void Discovery::on_result(Result r, const Frame *f) {
       const size_t cap = phase_ == Phase::MAN ? sizeof(info_.manufacturer) : phase_ == Phase::PRD ? sizeof(info_.product)
                        : phase_ == Phase::HWR ? sizeof(info_.hardware) : phase_ == Phase::FRM ? sizeof(info_.firmware)
                        : sizeof(info_.description);
-      if (ok) copy_info(rs.data, rs.data_len, dst, cap);  // необязательный шаг: при ошибке остаётся пустая строка
+      if (ok) {
+        copy_info(rs.data, rs.data_len, dst, cap);  // необязательный шаг: при ошибке остаётся пустая строка
+        mark(dst[0] ? step::OK : step::EMPTY);
+      } else {
+        mark(fail_result, fail_status);
+      }
       enter(static_cast<Phase>(static_cast<uint8_t>(phase_) + 1));
       break;
     }
@@ -244,21 +259,52 @@ void Discovery::on_result(Result r, const Frame *f) {
         break;
       }
       if (st == ChunkReader::State::DONE) {
-        if (cmd) parse_cmd_list(chunk_.data(), chunk_.size(), info_.caps);
-        else parse_reg_list(chunk_.data(), chunk_.size(), info_.caps);
+        const bool good = cmd ? parse_cmd_list(chunk_.data(), chunk_.size(), info_.caps)
+                              : parse_reg_list(chunk_.data(), chunk_.size(), info_.caps);
+        mark(good ? step::OK : step::EMPTY);
+      } else if (silent) {
+        mark(step::TIMEOUT);
+      } else if (r == Result::RESPONSE && chunk_.error() == ChunkReader::Error::DEVICE_STATUS) {
+        mark(step::STATUS, chunk_.device_status());
+      } else {
+        mark(step::EMPTY);
       }
       enter(cmd ? Phase::REG_LIST : Phase::STATUS);  // необязательный шаг: при ошибке список считается неизвестным
       break;
     }
     case Phase::STATUS: {
       GateState s;
-      if (ok && gate_state_from_status(*f, s)) info_.state = s;
+      if (ok && gate_state_from_status(*f, s)) {
+        info_.state = s;
+        mark(step::OK);
+      } else {
+        mark(ok ? step::EMPTY : fail_result, fail_status);
+      }
       finish();
       break;
     }
     default:
       break;
   }
+}
+
+size_t format_steps(const DeviceInfo &i, char *out, size_t cap) {
+  if (cap == 0) return 0;
+  size_t pos = 0;
+  out[0] = '\0';
+  for (uint8_t p = static_cast<uint8_t>(Discovery::Phase::WHO); p <= static_cast<uint8_t>(Discovery::Phase::STATUS); p++) {
+    const char *name = phase_name(static_cast<Discovery::Phase>(p));
+    const uint8_t res = i.step_result[p];
+    if (p != static_cast<uint8_t>(Discovery::Phase::WHO)) put(out, cap, pos, ", ");
+    switch (res) {
+      case step::OK: put(out, cap, pos, "%s ok", name); break;
+      case step::EMPTY: put(out, cap, pos, "%s empty", name); break;
+      case step::TIMEOUT: put(out, cap, pos, "%s timeout", name); break;
+      case step::STATUS: put(out, cap, pos, "%s %02X", name, i.step_status[p]); break;
+      default: put(out, cap, pos, "%s -", name); break;
+    }
+  }
+  return pos;
 }
 
 }  // namespace nice_t4

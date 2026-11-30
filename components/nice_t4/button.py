@@ -11,6 +11,7 @@ DEPENDENCIES = ["nice_t4"]
 NiceT4Button = nice_t4_ns.class_("NiceT4Button", button.Button, cg.Component)
 
 CONF_COMMAND = "command"
+CONF_ACTION = "action"
 
 # Короткие имена основных команд; полный список (47 команд библиотеки) берётся из command_codes.py.
 ALIASES = {
@@ -36,17 +37,26 @@ ALIASES = {
 COMMANDS = dict(DEP_COMMANDS)
 COMMANDS.update(ALIASES)
 
-CONFIG_SCHEMA = button.button_schema(NiceT4Button).extend(
-    {
-        cv.GenerateID(CONF_NICE_T4_ID): cv.use_id(NiceT4Hub),
-        # имя команды или код (например 0x1B)
-        cv.Required(CONF_COMMAND): cv.Any(cv.enum(COMMANDS, lower=True), cv.hex_uint8_t),
-    }
-).extend(cv.COMPONENT_SCHEMA)
+# Служебные действия: повторить опрос привода, вывести сводку и списки в журнал
+ACTIONS = {"rediscover": 1, "dump": 2}
+
+CONFIG_SCHEMA = cv.All(
+    button.button_schema(NiceT4Button)
+    .extend(
+        {
+            cv.GenerateID(CONF_NICE_T4_ID): cv.use_id(NiceT4Hub),
+            # имя команды или код (например 0x1B)
+            cv.Optional(CONF_COMMAND): cv.Any(cv.enum(COMMANDS, lower=True), cv.hex_uint8_t),
+            cv.Optional(CONF_ACTION): cv.enum(ACTIONS, lower=True),
+        }
+    )
+    .extend(cv.COMPONENT_SCHEMA),
+    cv.has_exactly_one_key(CONF_COMMAND, CONF_ACTION),
+)
 
 
 async def to_code(config):
     hub = await cg.get_variable(config[CONF_NICE_T4_ID])
-    var = cg.new_Pvariable(config[CONF_ID], hub, config[CONF_COMMAND])
+    var = cg.new_Pvariable(config[CONF_ID], hub, config.get(CONF_COMMAND, 0), config.get(CONF_ACTION, 0))
     await cg.register_component(var, config)
     await button.register_button(var, config)

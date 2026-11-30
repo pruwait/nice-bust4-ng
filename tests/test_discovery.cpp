@@ -24,7 +24,7 @@ static const Address kSelf(0, 0x66), kCtl(0, 0x03), kRadio(0, 0x0A), kAll(0, 0xF
 struct Drive {
   BusStub &tr;
   size_t seen = 0;
-  bool controller_up = true, radio_up = true, unsupported_optional = false, no_type = false;
+  bool controller_up = true, radio_up = true, unsupported_optional = false, no_type = false, silent_info = false;
   int who_requests = 0;
   std::vector<Frame> requests;
   explicit Drive(BusStub &t) : tr(t) {}
@@ -56,6 +56,7 @@ struct Drive {
     if (q.device == 0x04 && q.reg == 0x00 && no_type) return;       // привод откликнулся на WHO, но молчит дальше
     if (q.device == 0x04 && q.reg == 0x00) { reply(req, kCtl, 0x19, 1, 0, {0x01}); return; }   // откатные
     if (q.device == 0x00 && q.reg >= 0x08 && q.reg <= 0x0C) {
+      if (silent_info) return;
       if (unsupported_optional) { reply(req, kCtl, expect, 0, 0xFD, {}); return; }
       static const char *const s[5] = {"Nice", "RB500HS", "HW 1.2", "1.2.3", "NewRobus"};
       reply_str(req, s[q.reg - 0x08]);
@@ -283,4 +284,63 @@ TEST(discovery_reports_the_phase_where_it_stopped) {
   CHECK(strcmp(phase_name(Discovery::Phase::TYPE), "TYPE") == 0);
   CHECK(strcmp(phase_name(Discovery::Phase::STATUS), "STATUS") == 0);
   CHECK(r.d.info().has_controller);                                   // адрес привода известен и для команд
+}
+
+static unsigned P(Discovery::Phase p) { return static_cast<unsigned>(p); }
+
+TEST(discovery_records_step_outcomes) {
+  Rig r;
+  r.d.start(kAll, r.tr.t);
+  spin(r.d, r.e, r.tr, r.dr, 8000);
+  CHECK(r.d.ready());
+  const DeviceInfo &i = r.d.info();
+  for (unsigned p = P(Discovery::Phase::WHO); p <= P(Discovery::Phase::STATUS); p++) CHECK_EQ(i.step_result[p], step::OK);
+  char s[200];
+  size_t n = format_steps(i, s, sizeof(s));
+  CHECK_EQ(n, strlen(s));
+  CHECK(strncmp(s, "WHO ok, TYPE ok, MAN ok", 23) == 0);
+  CHECK(strstr(s, "CMD_LIST ok, REG_LIST ok, STATUS ok") != nullptr);
+}
+
+TEST(discovery_step_outcomes_for_unsupported_and_silent_steps) {
+  Rig r;
+  r.dr.unsupported_optional = true;
+  r.d.start(kAll, r.tr.t);
+  spin(r.d, r.e, r.tr, r.dr, 12000);
+  CHECK(r.d.ready());
+  const DeviceInfo &u = r.d.info();
+  CHECK_EQ(u.step_result[P(Discovery::Phase::MAN)], step::STATUS);
+  CHECK_EQ(u.step_status[P(Discovery::Phase::MAN)], 0xFD);
+  CHECK_EQ(u.step_result[P(Discovery::Phase::CMD_LIST)], step::STATUS);
+  CHECK_EQ(u.step_status[P(Discovery::Phase::REG_LIST)], 0xFD);
+  CHECK_EQ(u.step_result[P(Discovery::Phase::TYPE)], step::OK);
+  char s[200];
+  format_steps(u, s, sizeof(s));
+  CHECK(strstr(s, "MAN FD, PRD FD, HWR FD, FRM FD, DSC FD, CMD_LIST FD, REG_LIST FD, STATUS ok") != nullptr);
+
+  Rig q;
+  q.dr.silent_info = true;                                            // привод молчит на строки идентификации
+  q.d.start(kAll, q.tr.t);
+  spin(q.d, q.e, q.tr, q.dr, 20000);
+  CHECK(q.d.ready());
+  CHECK_EQ(q.d.info().step_result[P(Discovery::Phase::MAN)], step::TIMEOUT);
+  CHECK_EQ(q.d.info().step_result[P(Discovery::Phase::DSC)], step::TIMEOUT);
+  CHECK_EQ(q.d.info().step_result[P(Discovery::Phase::CMD_LIST)], step::OK);   // списки при этом пришли
+  format_steps(q.d.info(), s, sizeof(s));
+  CHECK(strstr(s, "MAN timeout") != nullptr);
+}
+
+TEST(discovery_marks_empty_strings_and_failed_type) {
+  Rig r;
+  r.dr.no_type = true;
+  r.d.start(kAll, r.tr.t);
+  spin(r.d, r.e, r.tr, r.dr, 4000);
+  CHECK(r.d.phase() == Discovery::Phase::FAILED);
+  CHECK_EQ(r.d.info().step_result[P(Discovery::Phase::WHO)], step::OK);
+  CHECK_EQ(r.d.info().step_result[P(Discovery::Phase::TYPE)], step::TIMEOUT);
+  char s[200];
+  format_steps(r.d.info(), s, sizeof(s));
+  CHECK(strstr(s, "TYPE timeout, MAN -") != nullptr);                 // дальше этапы не запускались
+  char tiny[12];
+  CHECK(format_steps(r.d.info(), tiny, sizeof(tiny)) < sizeof(tiny));
 }

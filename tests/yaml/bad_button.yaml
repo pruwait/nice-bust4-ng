@@ -1,0 +1,19 @@
+# Ожидается ошибка конфигурации: и команда, и действие в одной кнопке
+esphome:
+  name: gate
+esp32:
+  board: esp32dev
+external_components:
+  - source: {type: local, path: ../../components}
+    components: [nice_t4]
+uart:
+  id: t4_uart
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: 19200
+nice_t4:
+button:
+  - platform: nice_t4
+    command: sbs
+    action: dump
+    name: Both

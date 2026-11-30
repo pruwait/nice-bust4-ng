@@ -90,6 +90,7 @@ bool NiceT4Hub::send_dep_cmd(uint8_t code) {
     ESP_LOGW(TAG, "Очередь запросов заполнена, команда %02X отброшена", code);
     return false;
   }
+  policy_.on_command(millis());  // привод начнёт движение не сразу и пока не отвечает на опрос
   return true;
 }
 
@@ -140,6 +141,7 @@ void NiceT4Hub::handle_event(const Frame &f) {
   for (uint8_t i = 0; i < listener_count_; i++) listeners_[i]->on_event(f);
   GateState s;
   if (gate_state_from_event(f, s)) set_state(s);
+  else log_unknown_event(f);
 }
 
 void NiceT4Hub::handle_status(Result r, const Frame *f) {
@@ -180,7 +182,7 @@ void NiceT4Hub::on_discovery(bool ready, const DeviceInfo &info) {
   for (uint8_t i = 0; i < listener_count_; i++) listeners_[i]->on_discovery(ready, info);
 }
 
-void NiceT4Hub::log_diagnostics() {
+void NiceT4Hub::log_diagnostics(bool full) {
   const T4Rx::Stats &rx = engine_.rx_stats();
   const T4Engine::Stats &st = engine_.stats();
   ESP_LOGI(TAG, "Диагностика: ворота %s; принято кадров %u (ошибок CRC %u, потерь синхронизации %u); отправлено %u, повторов %u, без ответа %u; событий %u; неудач опроса подряд %u",
@@ -200,8 +202,38 @@ void NiceT4Hub::log_diagnostics() {
     ESP_LOGI(TAG, "Привод не найден: остановились на этапе %s, попыток %u", phase_name(discovery_.failed_phase()),
              static_cast<unsigned>(discovery_.attempts()));
   }
-  if (discovery_.ready() && diag_ticks_ % 5 == 0) log_capabilities(i);  // полные списки: в первой сводке и затем раз в 5 минут
+  if (discover_) {
+    char steps[160];
+    format_steps(i, steps, sizeof(steps));
+    ESP_LOGI(TAG, "Этапы опроса: %s", steps);
+  }
+  if (discovery_.ready() && (full || diag_ticks_ % 5 == 0)) log_capabilities(i);  // полные списки: по кнопке и раз в 5 минут
   diag_ticks_++;
+}
+
+void NiceT4Hub::rediscover() {
+  if (!discover_) {
+    ESP_LOGW(TAG, "Опрос при включении отключён (discover: false)");
+    return;
+  }
+  if (discovery_.in_progress()) {
+    ESP_LOGW(TAG, "Опрос привода уже идёт (этап %s)", phase_name(discovery_.phase()));
+    return;
+  }
+  ESP_LOGI(TAG, "Повторный опрос привода по запросу");
+  discovery_started_ = true;
+  discovery_.start(target_, millis());
+}
+
+void NiceT4Hub::log_unknown_event(const Frame &f) {
+  DepStatusView v;
+  if (classify_dep(f) != DepKind::EVT || !parse_dep_status(f, v) || v.status != 0) return;
+  if (v.command != 0x02 && v.command != 0x40) return;
+  const uint16_t key = static_cast<uint16_t>((v.command << 8) | v.run);
+  for (uint8_t i = 0; i < seen_unknown_count_; i++)
+    if (seen_unknown_[i] == key) return;
+  if (seen_unknown_count_ < 8) seen_unknown_[seen_unknown_count_++] = key;
+  ESP_LOGI(TAG, "Событие %02X с неизвестным кодом %02X, данные %02X %02X (показывается один раз)", v.command, v.run, v.d1, v.d2);
 }
 
 void NiceT4Hub::log_capabilities(const DeviceInfo &info) {

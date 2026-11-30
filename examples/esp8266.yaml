@@ -41,6 +41,13 @@ button:
     command: partial_open_1   # имя из command_codes.py или код, например 0x05
     name: Калитка
 
+  - platform: nice_t4
+    action: rediscover        # повторить опрос привода (результат в журнале)
+    name: Повторить опрос привода
+  - platform: nice_t4
+    action: dump              # сводка, этапы опроса, списки команд и регистров в журнал
+    name: Сводка в журнал
+
 text_sensor:
   - platform: nice_t4
     type: status              # open, closed, opening, closing, stopped, partial

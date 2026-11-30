@@ -38,7 +38,7 @@ external_components:
 | `log_frames` | `false` | каждый кадр шины (TX и RX) в журнал на уровне INFO, для отладки |
 | `status_poll_interval` | `15s` | опрос состояния, `0s` отключает; во время движения и сразу после событий не опрашивает, предупреждает после 3 неудач подряд |
 
-Платформы: `cover` (открыть, закрыть, стоп, переключить), `button` (любая команда DEP по имени или коду),
+Платформы: `cover` (открыть, закрыть, стоп, переключить), `button` (любая команда DEP по имени или коду; кнопки `action: rediscover` и `action: dump` повторяют опрос привода и выводят сводку со списками в журнал),
 `text_sensor` (`status`, `last_event`, `model_name`, `fw_version`, `manufacturer`, `automation_type`, `menu_json`, `discovery`).
 
 Команды отправляются один раз: у DEP нет ответа DMP, подтверждение приходит событием. Состояние cover берётся
@@ -47,7 +47,7 @@ external_components:
 ## Проверка
 
 ```
-make test                     # ядро: 49 тестов с -Wall -Wextra -Werror и sanitizers
+make test                     # ядро: 53 теста с -Wall -Wextra -Werror и sanitizers
 make gen                      # пересоздать генерируемые файлы из data/ и tests/vectors.json
 ./tools/check_esphome.sh      # yaml для esp32 и esp8266, отвергаемые конфигурации, синтаксис C++ с заголовками ESPHome
 ```
