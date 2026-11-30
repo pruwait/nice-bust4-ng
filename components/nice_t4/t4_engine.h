@@ -26,6 +26,7 @@ enum class Result : uint8_t {
 
 typedef void (*ResponseCb)(void *ctx, Result r, const Frame *resp);
 typedef void (*EventCb)(void *ctx, const Frame &f);
+typedef void (*TapCb)(void *ctx, const Frame &f, bool tx);  // каждый отправленный (tx) и принятый чужой кадр, для журнала
 
 struct RequestOptions {
   uint32_t timeout_ms;
@@ -49,6 +50,10 @@ class T4Engine {
   void set_event_callback(EventCb cb, void *ctx) {
     ev_cb_ = cb;
     ev_ctx_ = ctx;
+  }
+  void set_tap(TapCb cb, void *ctx) {
+    tap_cb_ = cb;
+    tap_ctx_ = ctx;
   }
   // Кадры DEP (команды) ответа DMP не имеют: они уходят один раз без повторов и без ожидания ответа.
   // RSP приходит как событие. Так SBS не отправляется трижды.
@@ -84,6 +89,8 @@ class T4Engine {
   uint32_t tx_ms_ = 0, last_activity_ms_ = 0, bus_idle_ms_ = 100;
   uint8_t attempt_ = 0;
   bool got_response_ = false;
+  TapCb tap_cb_ = nullptr;
+  void *tap_ctx_ = nullptr;
   EventCb ev_cb_ = nullptr;
   void *ev_ctx_ = nullptr;
   Stats stats_;

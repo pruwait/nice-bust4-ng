@@ -184,7 +184,15 @@ void Discovery::loop(uint32_t now_ms) {
   }
 }
 
+const char *phase_name(Discovery::Phase p) {
+  static const char *const kNames[] = {"IDLE", "WHO", "TYPE", "MAN", "PRD", "HWR", "FRM", "DSC",
+                                       "CMD_LIST", "REG_LIST", "STATUS", "READY", "FAILED"};
+  const unsigned i = static_cast<unsigned>(p);
+  return i < sizeof(kNames) / sizeof(kNames[0]) ? kNames[i] : "?";
+}
+
 void Discovery::fail() {
+  failed_phase_ = phase_;
   phase_ = Phase::FAILED;
   failed_at_ms_ = now_ms_;
   if (listener_) listener_->on_discovery(false, info_);

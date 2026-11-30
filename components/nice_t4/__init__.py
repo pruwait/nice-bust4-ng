@@ -20,6 +20,8 @@ CONF_BREAK_MODE = "break_mode"
 CONF_DISCOVER = "discover"
 CONF_STRICT_COMMANDS = "strict_commands"
 CONF_STATUS_POLL_INTERVAL = "status_poll_interval"
+CONF_DIAGNOSTICS_INTERVAL = "diagnostics_interval"
+CONF_LOG_FRAMES = "log_frames"
 
 # DEVICE в кадрах команд: идентичность отправителя (O-View или IT4WIFI, второй нужен для блокировок)
 IDENTITY_OPTIONS = {"oview": 0x01, "it4wifi": 0x02}
@@ -50,6 +52,8 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_STRICT_COMMANDS, default=True): cv.boolean,
             cv.Optional(CONF_BREAK_MODE, default="byte"): cv.enum(BREAK_MODES, lower=True),
             cv.Optional(CONF_STATUS_POLL_INTERVAL, default="15s"): cv.time_period,
+            cv.Optional(CONF_DIAGNOSTICS_INTERVAL, default="60s"): cv.time_period,
+            cv.Optional(CONF_LOG_FRAMES, default=False): cv.boolean,
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -81,3 +85,5 @@ async def to_code(config):
     cg.add(var.set_strict_commands(config[CONF_STRICT_COMMANDS]))
     cg.add(var.set_break_mode(config[CONF_BREAK_MODE]))
     cg.add(var.set_status_poll_interval(config[CONF_STATUS_POLL_INTERVAL].total_milliseconds))
+    cg.add(var.set_diagnostics_interval(config[CONF_DIAGNOSTICS_INTERVAL].total_milliseconds))
+    cg.add(var.set_log_frames(config[CONF_LOG_FRAMES]))

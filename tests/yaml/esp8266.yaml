@@ -25,6 +25,8 @@ nice_t4:
   discover: true
   strict_commands: true
   status_poll_interval: 15s
+  diagnostics_interval: 60s
+  log_frames: false
 cover:
   - platform: nice_t4
     name: Gate

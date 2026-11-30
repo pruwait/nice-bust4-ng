@@ -48,6 +48,7 @@ void T4Engine::start_tx(uint32_t now) {
   tx_ms_ = now;
   last_activity_ms_ = now;
   stats_.tx_frames++;
+  if (tap_cb_) tap_cb_(tap_ctx_, s.frame, true);
   if (!s.opt.expect_response) {
     finish(Result::SENT, nullptr);
     return;
@@ -60,6 +61,7 @@ void T4Engine::on_frame(const Frame &f) {
     stats_.echoes++;
     return;
   }
+  if (tap_cb_) tap_cb_(tap_ctx_, f, false);
   if (state_ == State::WAITING) {
     Slot &s = slots_[head_];
     if (response_matches(s.frame, f, s.opt.any_run)) {
