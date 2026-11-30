@@ -54,6 +54,8 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
 
   bool add_listener(HubListener *l);
   GateState gate_state() const { return gate_state_; }
+  void rediscover();                                        // повторить опрос привода (кнопка action: rediscover)
+  void dump_diagnostics() { log_diagnostics(true); }        // сводка и списки в журнал (кнопка action: dump)
   bool discovery_enabled() const { return discover_; }
   bool discovery_ready() const { return discovery_.ready(); }
   const DeviceInfo &device_info() const { return discovery_.info(); }
@@ -71,7 +73,8 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   void set_state(GateState s);
   void poll_status(uint32_t now);
   void log_capabilities(const DeviceInfo &info);
-  void log_diagnostics();
+  void log_diagnostics(bool full = false);
+  void log_unknown_event(const Frame &f);
   // Куда слать запросы: найденный при опросе привод, иначе адрес из yaml.
   Address effective_target() const { return discovery_.info().has_controller ? discovery_.info().controller : target_; }
 
@@ -94,6 +97,8 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   uint32_t next_diag_ms_ = 0;
   uint8_t diag_ticks_ = 0;
   bool log_frames_ = false;
+  uint16_t seen_unknown_[8] = {0};
+  uint8_t seen_unknown_count_ = 0;
   uint32_t start_discovery_at_ = 0;
   uint32_t last_event_ms_ = 0;
   uint32_t state_changed_ms_ = 0;

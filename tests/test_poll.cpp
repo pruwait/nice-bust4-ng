@@ -38,3 +38,11 @@ TEST(poll_failures_back_off_and_warn_rarely) {
   CHECK_EQ(p.failures(), 0);
   p.on_sent(0); CHECK(p.due(10000, GateState::CLOSED, 99999, 99999));
 }
+
+TEST(poll_holds_off_after_command) {
+  PollPolicy p; p.configure(15000); p.reset(0);
+  p.on_command(100000);
+  CHECK(!p.due(100000, GateState::CLOSED, 99999, 99999));
+  CHECK(!p.due(100000 + PollPolicy::kAfterCommandMs - 1, GateState::CLOSED, 99999, 99999));   // привод ещё готовится к движению
+  CHECK(p.due(100000 + PollPolicy::kAfterCommandMs, GateState::CLOSED, 99999, 99999));
+}

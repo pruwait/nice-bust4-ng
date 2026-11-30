@@ -9,7 +9,7 @@ for f in esp32 esp8266; do
   $ESPHOME config tests/yaml/$f.yaml > /dev/null
   echo "config ok: $f"
 done
-for f in bad_text_type bad_uart bad_address; do
+for f in bad_text_type bad_uart bad_address bad_button; do
   if $ESPHOME config tests/yaml/$f.yaml > /dev/null 2>&1; then
     echo "ОШИБКА: tests/yaml/$f.yaml должен отвергаться"; exit 1
   fi

@@ -15,13 +15,15 @@ namespace nice_t4 {
 
 class NiceT4Button : public button::Button, public Component {
  public:
-  NiceT4Button(NiceT4Hub *hub, uint8_t command) : hub_(hub), command_(command) {}
+  // action: 0 команда DEP, 1 повторить опрос привода, 2 сводка в журнал
+  NiceT4Button(NiceT4Hub *hub, uint8_t command, uint8_t action) : hub_(hub), command_(command), action_(action) {}
   void dump_config() override;
 
  protected:
   void press_action() override;
   NiceT4Hub *hub_;
   uint8_t command_;
+  uint8_t action_;
 };
 
 }  // namespace nice_t4

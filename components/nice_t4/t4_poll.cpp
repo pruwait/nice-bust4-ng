@@ -5,6 +5,7 @@ namespace nice_t4 {
 
 bool PollPolicy::due(uint32_t now_ms, GateState s, uint32_t state_age_ms, uint32_t since_event_ms) const {
   if (interval_ms_ == 0) return false;
+  if (hold_ && static_cast<int32_t>(now_ms - hold_until_) < 0) return false;
   if (static_cast<int32_t>(now_ms - next_due_) < 0) return false;
   const bool moving = s == GateState::OPENING || s == GateState::CLOSING;
   if (moving && state_age_ms < kMovingMaxMs) return false;

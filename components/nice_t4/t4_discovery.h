@@ -9,6 +9,15 @@
 namespace esphome {
 namespace nice_t4 {
 
+// Итог этапа опроса (для сводки в журнале).
+namespace step {
+static const uint8_t NOT_RUN = 0;
+static const uint8_t OK = 1;
+static const uint8_t EMPTY = 2;    // ответ пришёл, но данных нет или они не разобраны
+static const uint8_t TIMEOUT = 3;  // ответа нет
+static const uint8_t STATUS = 4;   // привод ответил статусом ошибки (например FD: не поддерживается)
+}  // namespace step
+
 struct DeviceInfo {
   bool has_controller;
   Address controller;
@@ -22,6 +31,8 @@ struct DeviceInfo {
   char description[24];
   GateState state;
   Capabilities caps;
+  uint8_t step_result[13];  // индекс: значение Discovery::Phase
+  uint8_t step_status[13];  // код статуса привода при step::STATUS
   DeviceInfo();
 };
 
@@ -56,6 +67,10 @@ class Discovery {
   void enter(Phase p);
   bool try_submit();
   void fail();
+  void mark(uint8_t result, uint8_t status = 0) {
+    info_.step_result[static_cast<uint8_t>(phase_)] = result;
+    info_.step_status[static_cast<uint8_t>(phase_)] = status;
+  }
   void finish();
   Address target() const { return info_.controller; }
 
@@ -77,6 +92,9 @@ class Discovery {
 
 // Имя этапа для журнала: WHO, TYPE, MAN, PRD, HWR, FRM, DSC, CMD_LIST, REG_LIST, STATUS, READY, FAILED, IDLE.
 const char *phase_name(Discovery::Phase p);
+
+// Итоги этапов одной строкой: «WHO ok, TYPE ok, MAN FD, PRD timeout, ...».
+size_t format_steps(const DeviceInfo &info, char *out, size_t cap);
 
 // Разбор (чистые функции, проверяются тестами отдельно).
 // Список CMD: данные ответа на GET_SUPP регистра 08: 01 00 F2 61 N и N кодов.

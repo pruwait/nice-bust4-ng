@@ -19,3 +19,9 @@ button:
   - platform: nice_t4
     command: sbs
     name: SBS
+  - platform: nice_t4
+    action: rediscover
+    name: Rediscover
+  - platform: nice_t4
+    action: dump
+    name: Dump
