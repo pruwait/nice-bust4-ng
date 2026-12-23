@@ -253,3 +253,27 @@ TEST(engine_tap_sees_sent_and_received_frames_but_not_echo) {
     CHECK(!seen[1].tx && seen[1].bytes == V("Ответ: автозакрывание включено"));
   }
 }
+
+TEST(engine_accepts_response_split_across_slow_loops) {
+  // Регрессия: loop() вызывается раз в 16 мс, остаток кадра приходит через 32 мс после начала
+  FakeTransport tr; T4Engine e(tr, kSelf); Rec rec; rec.tr = &tr;
+  e.submit(F(V("GET автозакрывание (80)")), RequestOptions(), on_result, &rec);
+  e.loop();
+  auto resp = V("Ответ: автозакрывание включено");
+  std::vector<uint8_t> first(resp.begin(), resp.begin() + 8), rest(resp.begin() + 8, resp.end());
+  tr.inject(first); e.loop();
+  tr.t += 16; e.loop();
+  tr.t += 16; tr.inject(rest, false); e.loop();
+  CHECK_EQ(rec.results.size(), 1u);
+  CHECK(!rec.results.empty() && rec.results[0] == Result::RESPONSE);
+  CHECK_EQ(e.rx_stats().timeouts, 0u);
+}
+
+TEST(engine_drops_stale_partial_frame_when_bus_is_silent) {
+  FakeTransport tr; T4Engine e(tr, kSelf);
+  auto resp = V("Ответ: автозакрывание включено");
+  tr.inject(std::vector<uint8_t>(resp.begin(), resp.begin() + 8));
+  e.loop();
+  tr.t += 100; e.loop();
+  CHECK_EQ(e.rx_stats().timeouts, 1u);
+}

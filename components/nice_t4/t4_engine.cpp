@@ -89,6 +89,7 @@ void T4Engine::loop() {
       while (rx_.next()) on_frame(rx_.frame());
     }
   }
+  rx_.idle(now);  // в буфере UART пусто: недоставленный кадр без новых байтов отбрасывается
   if (state_ == State::WAITING && elapsed(now, tx_ms_) >= slots_[head_].opt.timeout_ms) {
     Slot &s = slots_[head_];
     if (s.opt.multi_response && got_response_) {

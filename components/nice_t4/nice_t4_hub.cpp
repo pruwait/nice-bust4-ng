@@ -1,5 +1,6 @@
 #include "nice_t4_hub.h"
 
+#include "esphome/core/application.h"
 #include "esphome/core/log.h"
 
 namespace esphome {
@@ -7,6 +8,9 @@ namespace nice_t4 {
 
 static const char *const TAG = "nice_t4";
 static const uint32_t kDiscoveryDelayMs = 1500;  // даём шине и приводу устояться после включения
+
+// Время начала текущей итерации главного цикла: чтение аппаратных часов медленное (правила ESPHome).
+static uint32_t loop_time() { return App.get_loop_component_start_time(); }
 
 void NiceT4Hub::setup() {
   const uint32_t now = millis();
@@ -26,7 +30,15 @@ void NiceT4Hub::setup() {
 }
 
 void NiceT4Hub::loop() {
-  const uint32_t now = millis();
+  const uint32_t now = loop_time();
+  const bool busy = engine_.queued() > 0 || discovery_.in_progress();
+  if (busy && !high_freq_on_) {
+    high_freq_.start();
+    high_freq_on_ = true;
+  } else if (!busy && high_freq_on_) {
+    high_freq_.stop();
+    high_freq_on_ = false;
+  }
   engine_.loop();
   discovery_.loop(now);
   if (discover_ && !discovery_started_ && static_cast<int32_t>(now - start_discovery_at_) >= 0) {
@@ -90,7 +102,7 @@ bool NiceT4Hub::send_dep_cmd(uint8_t code) {
     ESP_LOGW(TAG, "Очередь запросов заполнена, команда %02X отброшена", code);
     return false;
   }
-  policy_.on_command(millis());  // привод начнёт движение не сразу и пока не отвечает на опрос
+  policy_.on_command(loop_time());  // привод начнёт движение не сразу и пока не отвечает на опрос
   return true;
 }
 
@@ -126,11 +138,13 @@ void NiceT4Hub::on_tap_cb(void *ctx, const Frame &f, bool tx) {
   const size_t n = encode(f, buf, sizeof(buf));
   char hex[kMaxFrame * 3 + 1];
   format_hex(buf, n, hex, sizeof(hex));
-  ESP_LOGI(TAG, "%s %s", tx ? "TX" : "RX", hex);
+  const uint32_t t = millis();  // здесь нужны точные интервалы, поэтому не кэш цикла
+  ESP_LOGI(TAG, "%s %s (+%u мс)", tx ? "TX" : "RX", hex, static_cast<unsigned>(t - h->last_tap_ms_));
+  h->last_tap_ms_ = t;
 }
 
 void NiceT4Hub::handle_event(const Frame &f) {
-  last_event_ms_ = millis();
+  last_event_ms_ = loop_time();
 #if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
   uint8_t buf[kMaxFrame];
   const size_t n = encode(f, buf, sizeof(buf));
@@ -163,7 +177,7 @@ void NiceT4Hub::handle_status(Result r, const Frame *f) {
 void NiceT4Hub::set_state(GateState s) {
   if (s == GateState::UNKNOWN || s == gate_state_) return;
   gate_state_ = s;
-  state_changed_ms_ = millis();
+  state_changed_ms_ = loop_time();
   ESP_LOGD(TAG, "Состояние ворот: %s", gate_state_name(s));
   for (uint8_t i = 0; i < listener_count_; i++) listeners_[i]->on_gate_state(s);
 }
@@ -174,7 +188,7 @@ void NiceT4Hub::on_discovery(bool ready, const DeviceInfo &info) {
              automation_type_name(info.type), info.manufacturer, info.product, info.firmware);
     if (info.has_receiver) ESP_LOGI(TAG, "Приёмник найден: %02X %02X", info.receiver.adr, info.receiver.ept);
     log_capabilities(info);
-    policy_.reset(millis());
+    policy_.reset(loop_time());
     if (info.state != GateState::UNKNOWN) set_state(info.state);
   } else {
     ESP_LOGW(TAG, "Привод не найден (попытка %u), повтор позже", static_cast<unsigned>(discovery_.attempts()));
@@ -185,9 +199,9 @@ void NiceT4Hub::on_discovery(bool ready, const DeviceInfo &info) {
 void NiceT4Hub::log_diagnostics(bool full) {
   const T4Rx::Stats &rx = engine_.rx_stats();
   const T4Engine::Stats &st = engine_.stats();
-  ESP_LOGI(TAG, "Диагностика: ворота %s; принято кадров %u (ошибок CRC %u, потерь синхронизации %u); отправлено %u, повторов %u, без ответа %u; событий %u; неудач опроса подряд %u",
+  ESP_LOGI(TAG, "Диагностика: ворота %s; принято кадров %u (ошибок CRC %u, потерь синхронизации %u, обрывов по паузе %u); отправлено %u, повторов %u, без ответа %u; событий %u; неудач опроса подряд %u",
            gate_state_name(gate_state_), static_cast<unsigned>(rx.frames), static_cast<unsigned>(rx.bad_crc),
-           static_cast<unsigned>(rx.resyncs), static_cast<unsigned>(st.tx_frames), static_cast<unsigned>(st.tx_retries),
+           static_cast<unsigned>(rx.resyncs), static_cast<unsigned>(rx.timeouts), static_cast<unsigned>(st.tx_frames), static_cast<unsigned>(st.tx_retries),
            static_cast<unsigned>(st.tx_timeouts), static_cast<unsigned>(st.events), static_cast<unsigned>(policy_.failures()));
   const DeviceInfo &i = discovery_.info();
   if (!discover_) {
@@ -222,7 +236,7 @@ void NiceT4Hub::rediscover() {
   }
   ESP_LOGI(TAG, "Повторный опрос привода по запросу");
   discovery_started_ = true;
-  discovery_.start(target_, millis());
+  discovery_.start(target_, loop_time());
 }
 
 void NiceT4Hub::log_unknown_event(const Frame &f) {

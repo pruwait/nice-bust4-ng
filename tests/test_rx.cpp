@@ -67,16 +67,27 @@ TEST(rx_returns_leftover_frames_via_next) {
   for (auto &f : fr) CHECK(f == F(a));
 }
 
-TEST(rx_byte_timeout_drops_partial_frame) {
+TEST(rx_gaps_between_loop_iterations_do_not_drop_frame) {
+  // ESPHome вызывает loop() раз в 16 мс: байты одного кадра приходят порциями, пауза больше таймаута не обрыв
+  T4Rx rx; uint32_t t = 0;
+  auto good = V("Ответ: автозакрывание включено");
+  auto fr = feed_all(rx, good, t, 40);
+  CHECK_EQ(fr.size(), 1u);
+  CHECK_EQ(rx.stats().timeouts, 0u);
+}
+
+TEST(rx_idle_drops_stale_partial_frame) {
   T4Rx rx; uint32_t t = 0;
   auto a = V("GET автозакрывание (80)");
   std::vector<uint8_t> head(a.begin(), a.begin() + 6);
   feed_all(rx, head, t);
-  t += 50;
+  rx.idle(t + 10);                                        // пауза короткая: кадр ещё ждёт остаток
+  CHECK_EQ(rx.stats().timeouts, 0u);
+  rx.idle(t + 60);                                        // данных нет дольше таймаута: обрыв
+  CHECK_EQ(rx.stats().timeouts, 1u);
   auto good = V("Ответ: автозакрывание включено");
   auto fr = feed_all(rx, good, t);
   CHECK_EQ(fr.size(), 1u);
-  CHECK_EQ(rx.stats().timeouts, 1u);
 }
 
 TEST(rx_back_to_back_frames_without_break) {

@@ -4,10 +4,6 @@ namespace esphome {
 namespace nice_t4 {
 
 bool T4Rx::feed(uint8_t b, uint32_t now_ms) {
-  if (n_ > 0 && static_cast<uint32_t>(now_ms - last_ms_) > byte_timeout_ms_) {
-    stats_.timeouts++;
-    n_ = 0;
-  }
   last_ms_ = now_ms;
   if (n_ == 0) {
     if (b != kSync) return false;  // break (00) и шум
@@ -15,6 +11,13 @@ bool T4Rx::feed(uint8_t b, uint32_t now_ms) {
   if (n_ >= sizeof(buf_)) drop_to_next_sync();
   buf_[n_++] = b;
   return process();
+}
+
+void T4Rx::idle(uint32_t now_ms) {
+  if (n_ > 0 && static_cast<uint32_t>(now_ms - last_ms_) > byte_timeout_ms_) {
+    stats_.timeouts++;
+    n_ = 0;
+  }
 }
 
 bool T4Rx::next() { return process(); }

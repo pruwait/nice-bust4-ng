@@ -78,6 +78,9 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   // Куда слать запросы: найденный при опросе привод, иначе адрес из yaml.
   Address effective_target() const { return discovery_.info().has_controller ? discovery_.info().controller : target_; }
 
+  HighFrequencyLoopRequester high_freq_;  // пока есть запросы в очереди, loop() вызывается без паузы 16 мс
+  bool high_freq_on_ = false;
+  uint32_t last_tap_ms_ = 0;
   UartTransport transport_;
   T4Engine engine_;
   Discovery discovery_;

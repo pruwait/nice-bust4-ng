@@ -35,8 +35,7 @@ class UartTransport : public Transport {
     format_hex(d, n, hex, sizeof(hex));
     ESP_LOGV(TAG, "TX %s", hex);
 #endif
-    dev_->write_array(d, n);
-    dev_->flush();
+    dev_->write_array(d, n);  // без flush(): кадр до 66 байт передаётся около 35 мс, loop() не должен ждать
   }
 
   void send_break() override {
