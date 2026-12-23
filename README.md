@@ -47,12 +47,21 @@ external_components:
 ## Проверка
 
 ```
-make test                     # ядро: 53 теста с -Wall -Wextra -Werror и sanitizers
+make test                     # ядро: 56 тестов с -Wall -Wextra -Werror и sanitizers
 make gen                      # пересоздать генерируемые файлы из data/ и tests/vectors.json
 ./tools/check_esphome.sh      # yaml для esp32 и esp8266, отвергаемые конфигурации, синтаксис C++ с заголовками ESPHome
+./tools/lint.sh               # стиль как в ESPHome: clang-format и ruff
 ```
 
-Последний скрипт требует `pip install esphome`. CI (`.github/workflows/ci.yml`) запускает всё это при каждом push.
+Последние два скрипта требуют `pip install esphome` и `pip install clang-format==23.1.5 ruff==0.17.6`.
+CI (`.github/workflows/ci.yml`) запускает всё это при каждом push.
+
+## Стиль кода
+
+Код следует стандартам ESPHome (developers.esphome.io/contributing/code): имена в `lower_snake_case`, константы
+в `UPPER_SNAKE_CASE`, поля с суффиксом `_` и обращение к членам класса через `this->`, форматирование по `.clang-format`
+и `ruff.toml` из репозитория ESPHome (те же версии инструментов). Одноразовая миграция существующего кода:
+`python tools/apply_esphome_style.py`.
 
 ## Состав
 
@@ -72,4 +81,8 @@ make gen                      # пересоздать генерируемые 
 | `t4_registers.h`, `t4_cmds.h`, `command_codes.py` | таблицы регистров и команд (генерируются) |
 | `tests/vectors.json` | 159 проверенных кадров из спецификации протокола |
 
-Лицензия не выбрана. Код написан по спецификации протокола, без копирования чужого кода.
+## Лицензия
+
+MIT + GPLv3, как у ESPHome: C++ код (`*.h`, `*.cpp`, `*.c`, `*.hpp`, `*.tcc`, `*.ino`) распространяется по GPLv3,
+Python и всё остальное (инструменты, тесты, документация, примеры, данные) по MIT. Тексты обеих лицензий в файле `LICENSE`.
+Код написан по спецификации протокола, без копирования чужого кода.

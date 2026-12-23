@@ -6,12 +6,12 @@
 namespace esphome {
 namespace nice_t4 {
 
-static const uint8_t kSync = 0x55;
-static const uint8_t kHeaderLen = 7;                       // TO(2) FROM(2) PROTO MSG_SIZE CRC1
-static const uint8_t kMaxBody = 63;                        // предел SIZE (буфер прошивки BiDi-WiFi)
-static const uint8_t kMinBody = kHeaderLen + 3;            // DEVICE, COMMAND, CRC2
-static const uint8_t kMaxMsg = kMaxBody - kHeaderLen - 1;  // байты от DEVICE до конца данных
-static const uint8_t kMaxFrame = kMaxBody + 3;             // 55, SIZE, тело, SIZE
+static const uint8_t SYNC = 0x55;
+static const uint8_t HEADER_LEN = 7;                       // TO(2) FROM(2) PROTO MSG_SIZE CRC1
+static const uint8_t MAX_BODY = 63;                        // предел SIZE (буфер прошивки BiDi-WiFi)
+static const uint8_t MIN_BODY = HEADER_LEN + 3;            // DEVICE, COMMAND, CRC2
+static const uint8_t MAX_MSG = MAX_BODY - HEADER_LEN - 1;  // байты от DEVICE до конца данных
+static const uint8_t MAX_FRAME = MAX_BODY + 3;             // 55, SIZE, тело, SIZE
 
 enum class Proto : uint8_t { DEP = 0x01, DMP = 0x08 };
 
@@ -90,7 +90,14 @@ enum class GateState : uint8_t {
   PARTIAL = 0x10,
 };
 
-enum class AutomationType : uint8_t { UNKNOWN = 0, SLIDING = 1, SECTIONAL = 2, SWING = 3, BARRIER = 4, UP_AND_OVER = 5 };
+enum class AutomationType : uint8_t {
+  UNKNOWN = 0,
+  SLIDING = 1,
+  SECTIONAL = 2,
+  SWING = 3,
+  BARRIER = 4,
+  UP_AND_OVER = 5
+};
 
 }  // namespace nice_t4
 }  // namespace esphome

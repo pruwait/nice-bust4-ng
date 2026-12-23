@@ -2,7 +2,7 @@
 #pragma once
 
 struct Vector { const char* section; const char* label; const char* hex; };
-static const Vector kVectors[] = {
+static const Vector VECTORS[] = {
     {"DEP / CMD (команды управления)", "SBS (шаг за шагом)", "55 0C 00 FF 00 66 01 05 9D 01 82 01 64 E6 0C"},
     {"DEP / CMD (команды управления)", "STOP", "55 0C 00 FF 00 66 01 05 9D 01 82 02 64 E5 0C"},
     {"DEP / CMD (команды управления)", "OPEN (в дампе offset = 00)", "55 0C 00 FF 00 66 01 05 9D 01 82 03 00 80 0C"},
@@ -163,4 +163,4 @@ static const Vector kVectors[] = {
     {"Из логов автора (O-View, DPRO924, распашной привод)", "EVT sub 02 на 00 FF: пара одинаковых байт F4", "55 0E 00 FF 00 03 01 07 FA 04 02 01 00 F4 F4 07 0E"},
     {"Из логов автора (O-View, DPRO924, распашной привод)", "EVT sub 02 на 00 FF: пара 0C (run 0B)", "55 0E 00 FF 00 03 01 07 FA 04 02 0B 00 0C 0C 0D 0E"},
 };
-static const unsigned kVectorCount = 159;
+static const unsigned VECTOR_COUNT = 159;

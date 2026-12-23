@@ -1,6 +1,6 @@
 import esphome.codegen as cg
-import esphome.config_validation as cv
 from esphome.components import button
+import esphome.config_validation as cv
 from esphome.const import CONF_ID
 
 from . import CONF_NICE_T4_ID, NiceT4Hub, nice_t4_ns
@@ -46,7 +46,9 @@ CONFIG_SCHEMA = cv.All(
         {
             cv.GenerateID(CONF_NICE_T4_ID): cv.use_id(NiceT4Hub),
             # имя команды или код (например 0x1B)
-            cv.Optional(CONF_COMMAND): cv.Any(cv.enum(COMMANDS, lower=True), cv.hex_uint8_t),
+            cv.Optional(CONF_COMMAND): cv.Any(
+                cv.enum(COMMANDS, lower=True), cv.hex_uint8_t
+            ),
             cv.Optional(CONF_ACTION): cv.enum(ACTIONS, lower=True),
         }
     )
@@ -57,6 +59,8 @@ CONFIG_SCHEMA = cv.All(
 
 async def to_code(config):
     hub = await cg.get_variable(config[CONF_NICE_T4_ID])
-    var = cg.new_Pvariable(config[CONF_ID], hub, config.get(CONF_COMMAND, 0), config.get(CONF_ACTION, 0))
+    var = cg.new_Pvariable(
+        config[CONF_ID], hub, config.get(CONF_COMMAND, 0), config.get(CONF_ACTION, 0)
+    )
     await cg.register_component(var, config)
     await button.register_button(var, config)

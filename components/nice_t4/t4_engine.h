@@ -11,9 +11,9 @@ class Transport {
  public:
   virtual ~Transport() {}
   virtual uint32_t now_ms() = 0;
-  virtual void send_break() = 0;                          // низкий уровень около 1 мс
+  virtual void send_break() = 0;  // низкий уровень около 1 мс
   virtual void write(const uint8_t *data, size_t n) = 0;
-  virtual int read_byte() = 0;                            // -1, если байтов нет
+  virtual int read_byte() = 0;  // -1, если байтов нет
 };
 
 enum class Result : uint8_t {
@@ -24,9 +24,10 @@ enum class Result : uint8_t {
   DROPPED,     // кадр не удалось закодировать
 };
 
-typedef void (*ResponseCb)(void *ctx, Result r, const Frame *resp);
-typedef void (*EventCb)(void *ctx, const Frame &f);
-typedef void (*TapCb)(void *ctx, const Frame &f, bool tx);  // каждый отправленный (tx) и принятый чужой кадр, для журнала
+using ResponseCb = void (*)(void *ctx, Result r, const Frame *resp);
+using EventCb = void (*)(void *ctx, const Frame &f);
+using TapCb = void (*)(void *ctx, const Frame &f,
+                       bool tx);  // каждый отправленный (tx) и принятый чужой кадр, для журнала
 
 struct RequestOptions {
   uint32_t timeout_ms;
@@ -39,32 +40,32 @@ struct RequestOptions {
 
 class T4Engine {
  public:
-  static const uint8_t kQueueSize = 8;
+  static const uint8_t QUEUE_SIZE = 8;
   struct Stats {
     uint32_t tx_frames = 0, tx_retries = 0, tx_timeouts = 0, echoes = 0, events = 0, responses = 0;
   };
 
   T4Engine(Transport &tr, Address self);
 
-  void set_bus_idle_ms(uint32_t ms) { bus_idle_ms_ = ms; }
+  void set_bus_idle_ms(uint32_t ms) { this->bus_idle_ms_ = ms; }
   void set_event_callback(EventCb cb, void *ctx) {
-    ev_cb_ = cb;
-    ev_ctx_ = ctx;
+    this->ev_cb_ = cb;
+    this->ev_ctx_ = ctx;
   }
   void set_tap(TapCb cb, void *ctx) {
-    tap_cb_ = cb;
-    tap_ctx_ = ctx;
+    this->tap_cb_ = cb;
+    this->tap_ctx_ = ctx;
   }
   // Кадры DEP (команды) ответа DMP не имеют: они уходят один раз без повторов и без ожидания ответа.
   // RSP приходит как событие. Так SBS не отправляется трижды.
   bool submit(const Frame &f, const RequestOptions &o, ResponseCb cb, void *ctx);
-  void set_self(Address a) { self_ = a; }
+  void set_self(Address a) { this->self_ = a; }
   void loop();  // вызывать из loop() компонента, не блокирует (кроме send_break)
 
-  uint8_t queued() const { return count_; }
-  const Stats &stats() const { return stats_; }
-  const T4Rx::Stats &rx_stats() const { return rx_.stats(); }
-  Address self() const { return self_; }
+  uint8_t queued() const { return this->count_; }
+  const Stats &stats() const { return this->stats_; }
+  const T4Rx::Stats &rx_stats() const { return this->rx_.stats(); }
+  Address self() const { return this->self_; }
 
  private:
   struct Slot {
@@ -83,7 +84,7 @@ class T4Engine {
   Transport &tr_;
   Address self_;
   T4Rx rx_;
-  Slot slots_[kQueueSize];
+  Slot slots_[QUEUE_SIZE];
   uint8_t head_ = 0, count_ = 0;
   State state_ = State::IDLE;
   uint32_t tx_ms_ = 0, last_activity_ms_ = 0, bus_idle_ms_ = 100;

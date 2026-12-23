@@ -24,7 +24,7 @@ enum class TextType : uint8_t {
   DISCOVERY = 7,
 };
 
-class NiceT4TextSensor : public text_sensor::TextSensor, public Component, public HubListener {
+class NiceT4TextSensor final : public text_sensor::TextSensor, public Component, public HubListener {
  public:
   NiceT4TextSensor(NiceT4Hub *hub, uint8_t type) : hub_(hub), type_(static_cast<TextType>(type)) {}
   void setup() override;

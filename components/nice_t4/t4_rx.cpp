@@ -4,54 +4,61 @@ namespace esphome {
 namespace nice_t4 {
 
 bool T4Rx::feed(uint8_t b, uint32_t now_ms) {
-  last_ms_ = now_ms;
-  if (n_ == 0) {
-    if (b != kSync) return false;  // break (00) и шум
+  this->last_ms_ = now_ms;
+  if (this->n_ == 0) {
+    if (b != SYNC)
+      return false;  // break (00) и шум
   }
-  if (n_ >= sizeof(buf_)) drop_to_next_sync();
-  buf_[n_++] = b;
-  return process();
+  if (this->n_ >= sizeof(this->buf_))
+    this->drop_to_next_sync();
+  this->buf_[this->n_++] = b;
+  return this->process();
 }
 
 void T4Rx::idle(uint32_t now_ms) {
-  if (n_ > 0 && static_cast<uint32_t>(now_ms - last_ms_) > byte_timeout_ms_) {
-    stats_.timeouts++;
-    n_ = 0;
+  if (this->n_ > 0 && static_cast<uint32_t>(now_ms - this->last_ms_) > this->byte_timeout_ms_) {
+    this->stats_.timeouts++;
+    this->n_ = 0;
   }
 }
 
-bool T4Rx::next() { return process(); }
+bool T4Rx::next() { return this->process(); }
 
 bool T4Rx::process() {
   for (;;) {
-    if (n_ < 2) return false;
-    const uint8_t size = buf_[1];
-    if (size < kMinBody || size > kMaxBody) {
-      stats_.bad_frame++;
-      drop_to_next_sync();
+    if (this->n_ < 2)
+      return false;
+    const uint8_t size = this->buf_[1];
+    if (size < MIN_BODY || size > MAX_BODY) {
+      this->stats_.bad_frame++;
+      this->drop_to_next_sync();
       continue;
     }
     const size_t total = static_cast<size_t>(size) + 3;
-    if (n_ < total) return false;
-    const ParseError e = decode(buf_, total, frame_);
+    if (this->n_ < total)
+      return false;
+    const ParseError e = decode(this->buf_, total, this->frame_);
     if (e == ParseError::OK) {
-      stats_.frames++;
-      memmove(buf_, buf_ + total, n_ - total);
-      n_ -= total;
+      this->stats_.frames++;
+      memmove(this->buf_, this->buf_ + total, this->n_ - total);
+      this->n_ -= total;
       return true;
     }
-    if (e == ParseError::BAD_CRC1 || e == ParseError::BAD_CRC2) stats_.bad_crc++;
-    else stats_.bad_frame++;
-    drop_to_next_sync();
+    if (e == ParseError::BAD_CRC1 || e == ParseError::BAD_CRC2)
+      this->stats_.bad_crc++;
+    else
+      this->stats_.bad_frame++;
+    this->drop_to_next_sync();
   }
 }
 
 void T4Rx::drop_to_next_sync() {
   size_t i = 1;
-  while (i < n_ && buf_[i] != kSync) i++;
-  memmove(buf_, buf_ + i, n_ - i);
-  n_ -= i;
-  stats_.resyncs++;
+  while (i < this->n_ && this->buf_[i] != SYNC)
+    i++;
+  memmove(this->buf_, this->buf_ + i, this->n_ - i);
+  this->n_ -= i;
+  this->stats_.resyncs++;
 }
 
 }  // namespace nice_t4

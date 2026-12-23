@@ -13,7 +13,7 @@
 namespace esphome {
 namespace nice_t4 {
 
-class NiceT4Button : public button::Button, public Component {
+class NiceT4Button final : public button::Button, public Component {
  public:
   // action: 0 команда DEP, 1 повторить опрос привода, 2 сводка в журнал
   NiceT4Button(NiceT4Hub *hub, uint8_t command, uint8_t action) : hub_(hub), command_(command), action_(action) {}

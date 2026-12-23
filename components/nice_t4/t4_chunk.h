@@ -19,11 +19,11 @@ class ChunkReader {
   Frame next_request() const;
   State feed(const Frame &resp);
 
-  State state() const { return state_; }
-  Error error() const { return error_; }
-  uint8_t device_status() const { return device_status_; }
-  size_t size() const { return size_; }
-  const uint8_t *data() const { return buf_; }
+  State state() const { return this->state_; }
+  Error error() const { return this->error_; }
+  uint8_t device_status() const { return this->device_status_; }
+  size_t size() const { return this->size_; }
+  const uint8_t *data() const { return this->buf_; }
 
  private:
   uint8_t *buf_;

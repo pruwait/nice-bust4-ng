@@ -24,7 +24,7 @@ class HubListener {
 
 class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryListener {
  public:
-  static const uint8_t kMaxListeners = 6;
+  static const uint8_t MAX_LISTENERS = 6;
 
   NiceT4Hub() : transport_(this), engine_(transport_, Address(0x00, 0x66)), discovery_(engine_) {}
 
@@ -34,18 +34,18 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   float get_setup_priority() const override { return setup_priority::DATA; }
 
   // Настройки из yaml. Адреса 16-битные: старший байт ADR, младший EPT.
-  void set_address(uint16_t a) { self_ = Address(static_cast<uint8_t>(a >> 8), static_cast<uint8_t>(a & 0xFF)); }
-  void set_target(uint16_t a) { target_ = Address(static_cast<uint8_t>(a >> 8), static_cast<uint8_t>(a & 0xFF)); }
-  void set_identity(uint8_t v) { identity_ = v; }
-  void set_model(const std::string &m) { model_ = m; }
-  void set_allow_write(bool v) { allow_write_ = v; }        // запись параметров (SET)
-  void set_allow_commands(bool v) { allow_commands_ = v; }  // команды управления (CMD)
-  void set_discover(bool v) { discover_ = v; }              // опрос привода при включении
-  void set_strict_commands(bool v) { strict_commands_ = v; }  // не слать команды, которых нет в списке привода
-  void set_break_mode(uint8_t m) { break_mode_ = static_cast<BreakMode>(m); }
-  void set_status_poll_interval(uint32_t ms) { status_poll_ms_ = ms; }
-  void set_diagnostics_interval(uint32_t ms) { diag_ms_ = ms; }  // сводка в журнал; 0 отключает
-  void set_log_frames(bool v) { log_frames_ = v; }                // каждый кадр шины в журнал (INFO)
+  void set_address(uint16_t a) { this->self_ = Address(static_cast<uint8_t>(a >> 8), static_cast<uint8_t>(a & 0xFF)); }
+  void set_target(uint16_t a) { this->target_ = Address(static_cast<uint8_t>(a >> 8), static_cast<uint8_t>(a & 0xFF)); }
+  void set_identity(uint8_t v) { this->identity_ = v; }
+  void set_model(const std::string &m) { this->model_ = m; }
+  void set_allow_write(bool v) { this->allow_write_ = v; }          // запись параметров (SET)
+  void set_allow_commands(bool v) { this->allow_commands_ = v; }    // команды управления (CMD)
+  void set_discover(bool v) { this->discover_ = v; }                // опрос привода при включении
+  void set_strict_commands(bool v) { this->strict_commands_ = v; }  // не слать команды, которых нет в списке привода
+  void set_break_mode(uint8_t m) { this->break_mode_ = static_cast<BreakMode>(m); }
+  void set_status_poll_interval(uint32_t ms) { this->status_poll_ms_ = ms; }
+  void set_diagnostics_interval(uint32_t ms) { this->diag_ms_ = ms; }  // сводка в журнал; 0 отключает
+  void set_log_frames(bool v) { this->log_frames_ = v; }               // каждый кадр шины в журнал (INFO)
 
   // Команда DEP (код из DepCmd или cmd::). Отправляется один раз, подтверждение приходит событием.
   bool send_dep_cmd(uint8_t code);
@@ -53,13 +53,13 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   bool write_register(uint8_t device, uint8_t reg, const uint8_t *data, uint8_t len);
 
   bool add_listener(HubListener *l);
-  GateState gate_state() const { return gate_state_; }
+  GateState gate_state() const { return this->gate_state_; }
   void rediscover();                                        // повторить опрос привода (кнопка action: rediscover)
-  void dump_diagnostics() { log_diagnostics(true); }        // сводка и списки в журнал (кнопка action: dump)
-  bool discovery_enabled() const { return discover_; }
-  bool discovery_ready() const { return discovery_.ready(); }
-  const DeviceInfo &device_info() const { return discovery_.info(); }
-  T4Engine &engine() { return engine_; }
+  void dump_diagnostics() { this->log_diagnostics(true); }  // сводка и списки в журнал (кнопка action: dump)
+  bool discovery_enabled() const { return this->discover_; }
+  bool discovery_ready() const { return this->discovery_.ready(); }
+  const DeviceInfo &device_info() const { return this->discovery_.info(); }
+  T4Engine &engine() { return this->engine_; }
 
   // DiscoveryListener
   void on_discovery(bool ready, const DeviceInfo &info) override;
@@ -76,7 +76,9 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   void log_diagnostics(bool full = false);
   void log_unknown_event(const Frame &f);
   // Куда слать запросы: найденный при опросе привод, иначе адрес из yaml.
-  Address effective_target() const { return discovery_.info().has_controller ? discovery_.info().controller : target_; }
+  Address effective_target() const {
+    return this->discovery_.info().has_controller ? this->discovery_.info().controller : this->target_;
+  }
 
   HighFrequencyLoopRequester high_freq_;  // пока есть запросы в очереди, loop() вызывается без паузы 16 мс
   bool high_freq_on_ = false;
@@ -107,7 +109,7 @@ class NiceT4Hub : public Component, public uart::UARTDevice, public DiscoveryLis
   uint32_t state_changed_ms_ = 0;
   bool poll_pending_ = false;
   GateState gate_state_ = GateState::UNKNOWN;
-  HubListener *listeners_[kMaxListeners] = {nullptr};
+  HubListener *listeners_[MAX_LISTENERS] = {nullptr};
   uint8_t listener_count_ = 0;
 };
 
