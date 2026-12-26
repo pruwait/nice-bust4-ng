@@ -48,18 +48,20 @@ class Discovery {
 
   explicit Discovery(T4Engine &engine) : engine_(engine), chunk_(buf_, sizeof(buf_)) {}
 
-  void set_self(Address a) { self_ = a; }
-  void set_listener(DiscoveryListener *l) { listener_ = l; }
+  void set_self(Address a) { this->self_ = a; }
+  void set_listener(DiscoveryListener *l) { this->listener_ = l; }
   // hint: широковещательный адрес (00 FF) запускает WHO; конкретный адрес привода WHO пропускает.
   void start(Address hint, uint32_t now_ms);
   void loop(uint32_t now_ms);  // повтор отправки и повторная попытка после неудачи
 
-  Phase phase() const { return phase_; }
-  Phase failed_phase() const { return failed_phase_; }  // на каком этапе остановилась последняя неудачная попытка
-  bool ready() const { return phase_ == Phase::READY; }
-  bool in_progress() const { return phase_ != Phase::IDLE && phase_ != Phase::READY && phase_ != Phase::FAILED; }
-  const DeviceInfo &info() const { return info_; }
-  uint8_t attempts() const { return attempt_; }
+  Phase phase() const { return this->phase_; }
+  Phase failed_phase() const { return this->failed_phase_; }  // на каком этапе остановилась последняя неудачная попытка
+  bool ready() const { return this->phase_ == Phase::READY; }
+  bool in_progress() const {
+    return this->phase_ != Phase::IDLE && this->phase_ != Phase::READY && this->phase_ != Phase::FAILED;
+  }
+  const DeviceInfo &info() const { return this->info_; }
+  uint8_t attempts() const { return this->attempt_; }
 
  private:
   static void on_result_cb(void *ctx, Result r, const Frame *f) { static_cast<Discovery *>(ctx)->on_result(r, f); }
@@ -68,11 +70,11 @@ class Discovery {
   bool try_submit();
   void fail();
   void mark(uint8_t result, uint8_t status = 0) {
-    info_.step_result[static_cast<uint8_t>(phase_)] = result;
-    info_.step_status[static_cast<uint8_t>(phase_)] = status;
+    this->info_.step_result[static_cast<uint8_t>(this->phase_)] = result;
+    this->info_.step_status[static_cast<uint8_t>(this->phase_)] = status;
   }
   void finish();
-  Address target() const { return info_.controller; }
+  Address target() const { return this->info_.controller; }
 
   T4Engine &engine_;
   uint8_t buf_[384];  // список регистров (RB500HS: 164 байта); общий для CMD_LIST и REG_LIST

@@ -1,8 +1,9 @@
 import esphome.codegen as cg
-import esphome.config_validation as cv
 from esphome.components import uart
+import esphome.config_validation as cv
 from esphome.const import CONF_ID
 
+DOMAIN = "nice_t4"
 DEPENDENCIES = ["uart"]
 CODEOWNERS = ["@pruwait"]
 
@@ -44,13 +45,17 @@ CONFIG_SCHEMA = (
             cv.GenerateID(): cv.declare_id(NiceT4Hub),
             cv.Optional(CONF_ADDRESS, default=0x0066): validate_address,
             cv.Optional(CONF_TARGET, default=0x00FF): cv.hex_uint16_t,
-            cv.Optional(CONF_IDENTITY, default="oview"): cv.enum(IDENTITY_OPTIONS, lower=True),
+            cv.Optional(CONF_IDENTITY, default="oview"): cv.enum(
+                IDENTITY_OPTIONS, lower=True
+            ),
             cv.Optional(CONF_MODEL, default="auto"): cv.string,
             cv.Optional(CONF_ALLOW_WRITE, default=False): cv.boolean,
             cv.Optional(CONF_ALLOW_COMMANDS, default=True): cv.boolean,
             cv.Optional(CONF_DISCOVER, default=True): cv.boolean,
             cv.Optional(CONF_STRICT_COMMANDS, default=True): cv.boolean,
-            cv.Optional(CONF_BREAK_MODE, default="byte"): cv.enum(BREAK_MODES, lower=True),
+            cv.Optional(CONF_BREAK_MODE, default="byte"): cv.enum(
+                BREAK_MODES, lower=True
+            ),
             cv.Optional(CONF_STATUS_POLL_INTERVAL, default="15s"): cv.time_period,
             cv.Optional(CONF_DIAGNOSTICS_INTERVAL, default="60s"): cv.time_period,
             cv.Optional(CONF_LOG_FRAMES, default=False): cv.boolean,
@@ -84,6 +89,14 @@ async def to_code(config):
     cg.add(var.set_discover(config[CONF_DISCOVER]))
     cg.add(var.set_strict_commands(config[CONF_STRICT_COMMANDS]))
     cg.add(var.set_break_mode(config[CONF_BREAK_MODE]))
-    cg.add(var.set_status_poll_interval(config[CONF_STATUS_POLL_INTERVAL].total_milliseconds))
-    cg.add(var.set_diagnostics_interval(config[CONF_DIAGNOSTICS_INTERVAL].total_milliseconds))
+    cg.add(
+        var.set_status_poll_interval(
+            config[CONF_STATUS_POLL_INTERVAL].total_milliseconds
+        )
+    )
+    cg.add(
+        var.set_diagnostics_interval(
+            config[CONF_DIAGNOSTICS_INTERVAL].total_milliseconds
+        )
+    )
     cg.add(var.set_log_frames(config[CONF_LOG_FRAMES]))

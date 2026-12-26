@@ -19,3 +19,13 @@ jobs:
       - run: pip install esphome
       - name: Конфигурации yaml и синтаксис C++ против заголовков ESPHome
         run: ./tools/check_esphome.sh
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install clang-format==23.1.5 ruff==0.17.6
+      - name: Стиль кода как в ESPHome (clang-format, ruff)
+        run: ./tools/lint.sh

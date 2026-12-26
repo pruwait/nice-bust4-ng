@@ -15,7 +15,7 @@ namespace nice_t4 {
 
 // Ворота как cover: открыть, закрыть, стоп, переключить (SBS). Состояние берётся из событий привода
 // и из периодического опроса регистра 01, а не из «оптимистичного» предположения.
-class NiceT4Cover : public cover::Cover, public Component, public HubListener {
+class NiceT4Cover final : public cover::Cover, public Component, public HubListener {
  public:
   explicit NiceT4Cover(NiceT4Hub *hub) : hub_(hub) {}
   void setup() override;

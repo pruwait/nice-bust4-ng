@@ -17,51 +17,50 @@ enum class BreakMode : uint8_t {
 class UartTransport : public Transport {
  public:
   explicit UartTransport(uart::UARTDevice *dev) : dev_(dev) {}
-  void set_parent(uart::UARTComponent *p) { parent_ = p; }
-  void set_break_mode(BreakMode m) { mode_ = m; }
-  void set_baud_rate(uint32_t b) { baud_ = b; }
+  void set_parent(uart::UARTComponent *p) { this->parent_ = p; }
+  void set_break_mode(BreakMode m) { this->mode_ = m; }
+  void set_baud_rate(uint32_t b) { this->baud_ = b; }
 
   uint32_t now_ms() override { return millis(); }
 
   int read_byte() override {
     uint8_t b;
-    if (dev_->available() > 0 && dev_->read_byte(&b)) return b;
+    if (this->dev_->available() > 0 && this->dev_->read_byte(&b))
+      return b;
     return -1;
   }
 
   void write(const uint8_t *d, size_t n) override {
 #if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
-    char hex[kMaxFrame * 3 + 1];
+    char hex[MAX_FRAME * 3 + 1];
     format_hex(d, n, hex, sizeof(hex));
-    ESP_LOGV(TAG, "TX %s", hex);
+    ESP_LOGV("nice_t4.uart", "TX %s", hex);
 #endif
-    dev_->write_array(d, n);
-    dev_->flush();
+    this->dev_->write_array(d, n);  // без flush(): кадр до 66 байт передаётся около 35 мс, loop() не должен ждать
   }
 
   void send_break() override {
-    dev_->flush();
+    this->dev_->flush();
 #if defined(USE_ESP8266) || defined(USE_ESP32)  // load_settings() есть только у этих платформ
-    if (mode_ == BreakMode::BAUD && parent_ != nullptr) {
-      parent_->set_baud_rate(kBreakBaud);
-      parent_->load_settings(false);
-      dev_->write_byte(0x00);
-      dev_->flush();
-      parent_->set_baud_rate(baud_);
-      parent_->load_settings(false);
+    if (this->mode_ == BreakMode::BAUD && this->parent_ != nullptr) {
+      this->parent_->set_baud_rate(BREAK_BAUD);
+      this->parent_->load_settings(false);
+      this->dev_->write_byte(0x00);
+      this->dev_->flush();
+      this->parent_->set_baud_rate(this->baud_);
+      this->parent_->load_settings(false);
     } else
 #endif
     {
-      dev_->write_byte(0x00);
-      dev_->flush();
+      this->dev_->write_byte(0x00);
+      this->dev_->flush();
     }
-    delayMicroseconds(kGapUs);  // короткая пауза между break и кадром
+    delayMicroseconds(GAP_US);  // короткая пауза между break и кадром
   }
 
  private:
-  static constexpr const char *TAG = "nice_t4.uart";
-  static constexpr uint32_t kBreakBaud = 9200;
-  static constexpr uint32_t kGapUs = 100;
+  static constexpr uint32_t BREAK_BAUD = 9200;
+  static constexpr uint32_t GAP_US = 100;
   uart::UARTDevice *dev_;
   uart::UARTComponent *parent_ = nullptr;
   BreakMode mode_ = BreakMode::BYTE;

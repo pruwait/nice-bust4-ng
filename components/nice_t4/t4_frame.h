@@ -12,22 +12,22 @@ struct Address {
   uint8_t ept;  // EPT (устройство)
   Address() : adr(0), ept(0) {}
   Address(uint8_t a, uint8_t e) : adr(a), ept(e) {}
-  bool broadcast() const { return adr == 0xFF || ept == 0xFF; }
-  bool operator==(const Address &o) const { return adr == o.adr && ept == o.ept; }
+  bool broadcast() const { return this->adr == 0xFF || this->ept == 0xFF; }
+  bool operator==(const Address &o) const { return this->adr == o.adr && this->ept == o.ept; }
   bool operator!=(const Address &o) const { return !(*this == o); }
 };
 
 struct Frame {
   Address to;
   Address from;
-  uint8_t proto;                // Proto::DEP или Proto::DMP
-  uint8_t msg_len;              // число байт в msg (без CRC2)
-  uint8_t msg[kMaxMsg];         // DEVICE, COMMAND, далее содержимое
-  Frame() : proto(0), msg_len(0) { memset(msg, 0, sizeof(msg)); }
-  uint8_t device() const { return msg_len > 0 ? msg[0] : 0; }
-  uint8_t command() const { return msg_len > 1 ? msg[1] : 0; }
-  bool is_dep() const { return proto == static_cast<uint8_t>(Proto::DEP); }
-  bool is_dmp() const { return proto == static_cast<uint8_t>(Proto::DMP); }
+  uint8_t proto;         // Proto::DEP или Proto::DMP
+  uint8_t msg_len;       // число байт в msg (без CRC2)
+  uint8_t msg[MAX_MSG];  // DEVICE, COMMAND, далее содержимое
+  Frame() : proto(0), msg_len(0) { memset(this->msg, 0, sizeof(this->msg)); }
+  uint8_t device() const { return this->msg_len > 0 ? this->msg[0] : 0; }
+  uint8_t command() const { return this->msg_len > 1 ? this->msg[1] : 0; }
+  bool is_dep() const { return this->proto == static_cast<uint8_t>(Proto::DEP); }
+  bool is_dmp() const { return this->proto == static_cast<uint8_t>(Proto::DMP); }
 };
 
 uint8_t xor_sum(const uint8_t *data, size_t n);
@@ -57,8 +57,8 @@ struct DmpResponse {
   uint8_t device, reg, run, next, status;
   uint8_t data_len;
   const uint8_t *data;
-  bool fin() const { return (run & run::FIN) != 0; }
-  bool ok() const { return status == status::OK; }
+  bool fin() const { return (this->run & run::FIN) != 0; }
+  bool ok() const { return this->status == status::OK; }
 };
 bool parse_dmp_request(const Frame &f, DmpRequest &out);
 bool parse_dmp_response(const Frame &f, DmpResponse &out);
@@ -69,7 +69,7 @@ struct DepCmdView {
 };
 struct DepStatusView {  // RSP и EVT
   uint8_t device, command, run, d1, d2, status;
-  uint16_t value() const { return static_cast<uint16_t>((d1 << 8) | d2); }
+  uint16_t value() const { return static_cast<uint16_t>((this->d1 << 8) | this->d2); }
 };
 DepKind classify_dep(const Frame &f);
 bool parse_dep_cmd(const Frame &f, DepCmdView &out);
